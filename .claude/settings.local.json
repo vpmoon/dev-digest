@@ -33,7 +33,9 @@
       "Bash(pnpm -C server test -- src/vendor/shared/contracts/brief.test.ts --reporter verbose)",
       "Bash(pnpm -C server exec vitest run src/vendor/shared/contracts/brief.test.ts --reporter verbose)",
       "Bash(pnpm -C server exec vitest run src/modules/reviews/smart-diff/classifier.test.ts --reporter verbose)",
-      "Bash(pnpm *)"
+      "Bash(pnpm *)",
+      "WebFetch(domain:theroadtoenterprise.com)",
+      "Bash(npm info *)"
     ]
   }
 }
