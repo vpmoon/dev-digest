@@ -24,14 +24,19 @@ export function OverviewTab({ prBody, prId, repoFullName, headSha }: OverviewTab
           Checking for intent…
         </div>
       )}
-      {prId && !isLoading && intent && (
-        <IntentCard intent={intent as unknown as IntentCardData} prId={prId} />
-      )}
-      {prId && !isLoading && !intent && <IntentEmptyState prId={prId} />}
-
-      {prId && repoFullName && headSha && (
-        <BlastRadiusBlock prId={prId} repoFullName={repoFullName} headSha={headSha} />
-      )}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
+        <div>
+          {prId && !isLoading && intent && (
+            <IntentCard intent={intent as unknown as IntentCardData} prId={prId} />
+          )}
+          {prId && !isLoading && !intent && <IntentEmptyState prId={prId} />}
+        </div>
+        <div>
+          {prId && repoFullName && headSha && (
+            <BlastRadiusBlock prId={prId} repoFullName={repoFullName} headSha={headSha} />
+          )}
+        </div>
+      </div>
 
       {prBody && (
         <section>
