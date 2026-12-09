@@ -4,8 +4,11 @@ import { ReviewRecord } from '@devdigest/shared';
 import { apiGet, ApiClientError } from '../client.js';
 
 export const GetFindingsInput = z.object({
-  pullId: z.string().min(1).describe('UUID of the pull request'),
+  repoId: z.string().uuid().describe('UUID of the repository'),
+  prNumber: z.number().int().positive().describe('Pull request number (e.g. 11)'),
 });
+
+const PrListItem = z.object({ id: z.string(), number: z.number() });
 
 const FindingOutputSchema = z.object({
   id: z.string(),
@@ -35,7 +38,16 @@ export function registerGetFindings(server: McpServer): void {
     },
     async (input) => {
       try {
-        const reviews = await apiGet(`/pulls/${input.pullId}/reviews`, z.array(ReviewRecord));
+        const pulls = await apiGet(`/repos/${input.repoId}/pulls`, z.array(PrListItem));
+        const pr = pulls.find((p) => p.number === input.prNumber);
+        if (!pr) {
+          return {
+            isError: true,
+            content: [{ type: 'text' as const, text: `PR #${input.prNumber} not found in repo ${input.repoId}` }],
+          };
+        }
+
+        const reviews = await apiGet(`/pulls/${pr.id}/reviews`, z.array(ReviewRecord));
 
         if (reviews.length === 0) {
           return {
@@ -43,7 +55,7 @@ export function registerGetFindings(server: McpServer): void {
             content: [
               {
                 type: 'text' as const,
-                text: `No reviews found for pull request '${input.pullId}'. Run run_agent_on_pr first.`,
+                text: `No reviews found for PR #${input.prNumber}. Run run_agent_on_pr first.`,
               },
             ],
           };
