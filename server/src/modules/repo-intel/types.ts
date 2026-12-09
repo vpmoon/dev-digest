@@ -135,6 +135,8 @@ export interface RepoMapResult {
  * JobRunner handlers in studio, inline in the CI runner.
  */
 export interface RepoIntel {
+  // --- Conventions summary (derived from indexed rows, no LLM) -----------
+  getConventionsSummary(repoId: string): Promise<import('@devdigest/shared').ConventionsSummary>;
   // --- Indexing -----------------------------------------------------------
   /** Full (re)index of a repo. */
   indexRepo(repoId: string): Promise<IndexResult>;

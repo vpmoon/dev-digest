@@ -13,7 +13,7 @@
  * raw-SQL probes below MUST swallow `undefined_table` (Postgres 42P01) so the
  * facade keeps returning degraded — never throws.
  */
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
@@ -587,6 +587,72 @@ export class RepoIntelRepository {
   /** Drop the whole repo-map cache for a repo (SHA moved / repo reindex). */
   async deleteRepoMapCache(repoId: string): Promise<void> {
     await this.db.delete(t.repoMapCache).where(eq(t.repoMapCache.repoId, repoId));
+  }
+
+  /**
+   * Gather raw data for conventions-summary extraction. Runs three independent
+   * queries in parallel. Returns empty containers when any query returns no rows —
+   * never throws.
+   *
+   * - symbols: all FullSymbolRow rows for the repo (name + path + exported etc.)
+   * - filePaths: all file paths from file_rank; falls back to file_edges paths if empty.
+   * - endpointCount: count of file_facts rows that have at least one endpoint.
+   */
+  async getConventionsSummaryRows(repoId: string): Promise<{
+    symbols: FullSymbolRow[];
+    filePaths: string[];
+    endpointCount: number;
+  }> {
+    const [symbolRows, rankRows, edgeRows, endpointCountRow] = await Promise.all([
+      this.db
+        .select({
+          path: t.symbols.path,
+          name: t.symbols.name,
+          kind: t.symbols.kind,
+          line: t.symbols.line,
+          endLine: t.symbols.endLine,
+          exported: t.symbols.exported,
+          signature: t.symbols.signature,
+        })
+        .from(t.symbols)
+        .where(eq(t.symbols.repoId, repoId)),
+      this.db
+        .select({ filePath: t.fileRank.filePath })
+        .from(t.fileRank)
+        .where(eq(t.fileRank.repoId, repoId)),
+      this.db
+        .select({ fromFile: t.fileEdges.fromFile, toFile: t.fileEdges.toFile })
+        .from(t.fileEdges)
+        .where(eq(t.fileEdges.repoId, repoId)),
+      this.db
+        .select({ cnt: count() })
+        .from(t.fileFacts)
+        .where(
+          and(
+            eq(t.fileFacts.repoId, repoId),
+            sql`jsonb_array_length(${t.fileFacts.endpoints}) > 0`,
+          ),
+        ),
+    ]);
+
+    // Build file paths list: prefer file_rank; fall back to unique paths from edges.
+    let filePaths: string[];
+    if (rankRows.length > 0) {
+      filePaths = rankRows.map((r) => r.filePath);
+    } else {
+      const pathSet = new Set<string>();
+      for (const e of edgeRows) {
+        pathSet.add(e.fromFile);
+        pathSet.add(e.toFile);
+      }
+      filePaths = [...pathSet];
+    }
+
+    return {
+      symbols: symbolRows,
+      filePaths,
+      endpointCount: endpointCountRow[0]?.cnt ?? 0,
+    };
   }
 
   /**
