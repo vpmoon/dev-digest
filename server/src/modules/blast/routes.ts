@@ -1,0 +1,28 @@
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { BlastRadius } from '@devdigest/shared';
+import { getContext } from '../_shared/context.js';
+import { IdParams } from '../_shared/schemas.js';
+import { BlastService } from './service.js';
+
+/**
+ * Blast radius module.
+ *   GET /pulls/:id/blast → BlastRadius (or degraded variant)
+ */
+export default async function blastRoutes(appBase: FastifyInstance) {
+  const app = appBase.withTypeProvider<ZodTypeProvider>();
+
+  app.get(
+    '/pulls/:id/blast',
+    {
+      schema: {
+        params: IdParams,
+        response: { 200: BlastRadius },
+      },
+    },
+    async (req): Promise<BlastRadius> => {
+      const { workspaceId } = await getContext(app.container, req);
+      return new BlastService(app.container).getBlastRadius(req.params.id, workspaceId);
+    },
+  );
+}

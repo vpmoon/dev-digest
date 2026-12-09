@@ -4,14 +4,17 @@ import React from "react";
 import { SectionLabel } from "@devdigest/ui";
 import { usePrIntent } from "../../../../../../../lib/hooks/reviews";
 import { IntentCard, IntentEmptyState, type IntentCardData } from "../IntentCard";
+import { BlastRadiusBlock } from "../../../../../../../components/blast-radius/BlastRadiusBlock";
 import { s } from "./styles";
 
 interface OverviewTabProps {
   prBody: string | null | undefined;
   prId: string;
+  repoFullName: string;
+  headSha: string;
 }
 
-export function OverviewTab({ prBody, prId }: OverviewTabProps) {
+export function OverviewTab({ prBody, prId, repoFullName, headSha }: OverviewTabProps) {
   const { data: intent, isLoading } = usePrIntent(prId);
 
   return (
@@ -25,6 +28,10 @@ export function OverviewTab({ prBody, prId }: OverviewTabProps) {
         <IntentCard intent={intent as unknown as IntentCardData} prId={prId} />
       )}
       {prId && !isLoading && !intent && <IntentEmptyState prId={prId} />}
+
+      {prId && repoFullName && headSha && (
+        <BlastRadiusBlock prId={prId} repoFullName={repoFullName} headSha={headSha} />
+      )}
 
       {prBody && (
         <section>
