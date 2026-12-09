@@ -37,10 +37,11 @@ function DegradedBanner({ reason }: { reason: string | undefined }) {
   );
 }
 
-function StatItem({ label, value }: { label: string; value: number }) {
+function StatItem({ icon, label, value }: { icon: string; label: string; value: number }) {
   return (
-    <span style={{ display: "inline-flex", gap: 4, alignItems: "baseline", fontSize: 13, color: "var(--text-secondary)" }}>
-      <strong style={{ fontSize: 15, color: "var(--text-primary, inherit)" }}>{value}</strong>
+    <span style={{ display: "inline-flex", gap: 5, alignItems: "center", fontSize: 13, color: "var(--text-secondary)" }}>
+      <span style={{ color: "var(--accent, #6366f1)", fontSize: 12, fontFamily: "monospace" }}>{icon}</span>
+      <strong style={{ fontSize: 14, color: "var(--text-primary, inherit)" }}>{value}</strong>
       {label}
     </span>
   );
@@ -133,10 +134,10 @@ export function BlastRadiusBlock({ prId, repoFullName, headSha }: BlastRadiusBlo
 
       {/* Stats bar + toggle */}
       <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-        <StatItem label={t("stat.symbols")} value={data.changed_symbols.length} />
-        <StatItem label={t("stat.callers")} value={totalCallers} />
-        <StatItem label={t("stat.endpoints")} value={totalEndpoints} />
-        <StatItem label={t("stat.crons")} value={totalCrons} />
+        <StatItem icon="<>" label={t("stat.symbols")} value={data.changed_symbols.length} />
+        <StatItem icon="↳" label={t("stat.callers")} value={totalCallers} />
+        <StatItem icon="⊕" label={t("stat.endpoints")} value={totalEndpoints} />
+        <StatItem icon="⊙" label={t("stat.crons")} value={totalCrons} />
         <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
           {(["tree", "graph"] as ViewMode[]).map((v) => (
             <button key={v} type="button" onClick={() => setView(v)} style={{ fontSize: 12, padding: "3px 12px", borderRadius: 4, border: "1px solid var(--border)", background: "transparent", color: view === v ? "var(--text-primary, inherit)" : "var(--text-muted)", fontWeight: view === v ? 600 : 400, cursor: "pointer", outline: view === v ? "1px solid var(--border)" : "none" }}>
