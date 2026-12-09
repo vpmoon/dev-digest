@@ -117,6 +117,18 @@ export function BlastRadiusBlock({ prId, repoFullName, headSha }: BlastRadiusBlo
 
   return (
     <section style={{ border: "1px solid var(--border)", borderRadius: 8, background: "var(--bg-elevated)", padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
+      {/* Card title */}
+      <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ color: "var(--text-muted)", flexShrink: 0 }}>
+          <circle cx="2.5" cy="8" r="1.5" fill="currentColor" />
+          <circle cx="13.5" cy="3" r="1.5" fill="currentColor" />
+          <circle cx="13.5" cy="13" r="1.5" fill="currentColor" />
+          <line x1="4" y1="8" x2="12" y2="3.5" stroke="currentColor" strokeWidth="1.2" />
+          <line x1="4" y1="8" x2="12" y2="12.5" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: "var(--text-muted)", textTransform: "uppercase" }}>Blast Radius</span>
+      </div>
+
       {data.degraded && <DegradedBanner reason={data.degraded_reason} />}
 
       {/* Stats bar + toggle */}
