@@ -1,6 +1,5 @@
-/* BlastRadiusBlock — Tree/Graph view of blast-radius data for a PR.
-   Rendered on the PR Overview tab after IntentCard/IntentEmptyState. */
-"use client"; // needs useState for view toggle + useBlastRadius (data fetching hook)
+/* BlastRadiusBlock — Tree/Graph view of blast-radius data for a PR. */
+"use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
@@ -16,30 +15,15 @@ interface BlastRadiusBlockProps {
 
 type ViewMode = "tree" | "graph";
 
-// ---- Lazy-loaded graph component to avoid importing mermaid in this module ----
 const BlastRadiusGraph = React.lazy(() =>
   import("./BlastRadiusGraph").then((m) => ({ default: m.BlastRadiusGraph })),
 );
 
-// ---- Sub-components ----
-
 function LoadingSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading blast radius"
-      style={{ display: "flex", flexDirection: "column", gap: 8 }}
-    >
+    <div aria-busy="true" aria-label="Loading blast radius" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {[80, 60, 70].map((w) => (
-        <div
-          key={w}
-          style={{
-            height: 16,
-            width: `${w}%`,
-            background: "var(--bg-sunken, rgba(99,102,241,.10))",
-            borderRadius: 4,
-          }}
-        />
+        <div key={w} style={{ height: 16, width: `${w}%`, background: "var(--bg-sunken, rgba(99,102,241,.10))", borderRadius: 4 }} />
       ))}
     </div>
   );
@@ -47,17 +31,7 @@ function LoadingSkeleton() {
 
 function DegradedBanner({ reason }: { reason: string | undefined }) {
   return (
-    <div
-      role="alert"
-      style={{
-        background: "var(--warn-muted, rgba(234,179,8,.12))",
-        border: "1px solid var(--warn, #ca8a04)",
-        borderRadius: 6,
-        padding: "8px 12px",
-        fontSize: 13,
-        color: "var(--warn, #ca8a04)",
-      }}
-    >
+    <div role="alert" style={{ background: "var(--warn-muted, rgba(234,179,8,.12))", border: "1px solid var(--warn, #ca8a04)", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "var(--warn, #ca8a04)" }}>
       {reason ?? "Blast radius results may be incomplete."}
     </div>
   );
@@ -65,194 +39,111 @@ function DegradedBanner({ reason }: { reason: string | undefined }) {
 
 function StatItem({ label, value }: { label: string; value: number }) {
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        gap: 4,
-        alignItems: "baseline",
-        fontSize: 13,
-        color: "var(--text-secondary)",
-      }}
-    >
+    <span style={{ display: "inline-flex", gap: 4, alignItems: "baseline", fontSize: 13, color: "var(--text-secondary)" }}>
       <strong style={{ fontSize: 15, color: "var(--text-primary, inherit)" }}>{value}</strong>
       {label}
     </span>
   );
 }
 
-function DownstreamEntry({
-  entry,
-  repoFullName,
-  headSha,
-}: {
-  entry: DownstreamImpact;
-  repoFullName: string;
-  headSha: string;
-}) {
+function DownstreamEntry({ entry, repoFullName, headSha }: { entry: DownstreamImpact; repoFullName: string; headSha: string }) {
+  const [open, setOpen] = React.useState(true);
+
   return (
-    <details style={{ marginBottom: 8 }}>
-      <summary
-        style={{
-          cursor: "pointer",
-          fontSize: 13,
-          fontWeight: 500,
-          color: "var(--text-primary, inherit)",
-          listStyle: "none",
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
-          padding: "4px 0",
-        }}
+    <div style={{ marginBottom: 6, borderRadius: 6, background: "var(--bg-sunken, rgba(0,0,0,.18))", overflow: "hidden" }}>
+      {/* Symbol row */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" }}
       >
-        <code>{entry.symbol}</code>
-        <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+        <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0, width: 10 }}>{open ? "▼" : "▶"}</span>
+        <span style={{ fontSize: 13, color: "var(--accent, #6366f1)", flexShrink: 0 }}>{"<>"}</span>
+        <code style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary, inherit)", flex: 1 }}>{entry.symbol}</code>
+        <span style={{ fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}>
           {entry.callers.length} caller{entry.callers.length !== 1 ? "s" : ""}
         </span>
-        {entry.endpoints_affected.map((ep) => (
-          <span
-            key={ep}
-            style={{
-              fontSize: 11,
-              background: "var(--bg-sunken, rgba(99,102,241,.10))",
-              color: "var(--accent, #6366f1)",
-              borderRadius: 3,
-              padding: "1px 5px",
-            }}
-          >
-            {ep}
-          </span>
-        ))}
-        {entry.crons_affected.map((cr) => (
-          <span
-            key={cr}
-            style={{
-              fontSize: 11,
-              background: "rgba(234,179,8,.12)",
-              color: "var(--warn, #ca8a04)",
-              borderRadius: 3,
-              padding: "1px 5px",
-            }}
-          >
-            {cr}
-          </span>
-        ))}
-      </summary>
-      <ul style={{ margin: "6px 0 0 16px", padding: 0, listStyle: "none", fontSize: 13 }}>
-        {entry.callers.map((caller) => {
-          const href = githubBlobUrl(repoFullName, headSha, caller.file, caller.line);
-          return (
-            <li key={`${caller.file}:${caller.line}`} style={{ marginBottom: 3 }}>
-              <a
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: "var(--accent, #6366f1)", textDecoration: "none" }}
-              >
-                {caller.file}:{caller.line}
-              </a>
-              {caller.name !== entry.symbol && (
-                <span style={{ color: "var(--text-muted)", marginLeft: 6 }}>{caller.name}</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </details>
+      </button>
+
+      {/* Callers + badges */}
+      {open && (
+        <div style={{ padding: "0 12px 10px 32px" }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+            {entry.callers.map((caller, i) => {
+              const isLast = i === entry.callers.length - 1;
+              const href = githubBlobUrl(repoFullName, headSha, caller.file, caller.line);
+              return (
+                <li key={`${caller.file}:${caller.line}`} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, fontSize: 13 }}>
+                  <span style={{ color: "var(--text-muted)", fontFamily: "monospace", fontSize: 12, flexShrink: 0 }}>{isLast ? "└─" : "├─"}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: 12, flexShrink: 0 }}>↳</span>
+                  <a href={href} target="_blank" rel="noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "none", fontFamily: "monospace", fontSize: 12 }}>
+                    {caller.file}:{caller.line}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          {(entry.endpoints_affected.length > 0 || entry.crons_affected.length > 0) && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+              {entry.endpoints_affected.map((ep) => (
+                <span key={ep} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, background: "rgba(99,102,241,.18)", color: "var(--accent, #6366f1)", border: "1px solid rgba(99,102,241,.35)", borderRadius: 4, padding: "3px 8px", fontFamily: "monospace" }}>
+                  <span>⊕</span> {ep}
+                </span>
+              ))}
+              {entry.crons_affected.map((cr) => (
+                <span key={cr} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, background: "rgba(234,179,8,.15)", color: "#d97706", border: "1px solid rgba(234,179,8,.35)", borderRadius: 4, padding: "3px 8px", fontFamily: "monospace" }}>
+                  <span>⊙</span> {cr}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
-
-// ---- Main component ----
 
 export function BlastRadiusBlock({ prId, repoFullName, headSha }: BlastRadiusBlockProps) {
   const t = useTranslations("blast");
   const { data, isLoading } = useBlastRadius(prId);
   const [view, setView] = React.useState<ViewMode>("tree");
 
-  if (isLoading) {
-    return <LoadingSkeleton />;
-  }
-
+  if (isLoading) return <LoadingSkeleton />;
   if (!data) return null;
 
   const totalCallers = data.downstream.reduce((s, d) => s + d.callers.length, 0);
-  const totalEndpoints = data.downstream.reduce(
-    (s, d) => s + d.endpoints_affected.length,
-    0,
-  );
+  const totalEndpoints = data.downstream.reduce((s, d) => s + d.endpoints_affected.length, 0);
   const totalCrons = data.downstream.reduce((s, d) => s + d.crons_affected.length, 0);
 
   return (
-    <section
-      style={{
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        background: "var(--bg-elevated)",
-        padding: 18,
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-      }}
-    >
-      {/* Degraded warning banner */}
+    <section style={{ border: "1px solid var(--border)", borderRadius: 8, background: "var(--bg-elevated)", padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
       {data.degraded && <DegradedBanner reason={data.degraded_reason} />}
 
-      {/* Stats bar */}
-      <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+      {/* Stats bar + toggle */}
+      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <StatItem label={t("stat.symbols")} value={data.changed_symbols.length} />
         <StatItem label={t("stat.callers")} value={totalCallers} />
         <StatItem label={t("stat.endpoints")} value={totalEndpoints} />
         <StatItem label={t("stat.crons")} value={totalCrons} />
-      </div>
-
-      {/* Tree / Graph toggle */}
-      <div style={{ display: "flex", gap: 6 }}>
-        <button
-          type="button"
-          onClick={() => setView("tree")}
-          style={{
-            fontSize: 12,
-            padding: "3px 10px",
-            borderRadius: 4,
-            border: "1px solid var(--border)",
-            background: view === "tree" ? "var(--accent, #6366f1)" : "transparent",
-            color: view === "tree" ? "#fff" : "var(--text-secondary)",
-            cursor: "pointer",
-          }}
-        >
-          {t("view.tree")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("graph")}
-          style={{
-            fontSize: 12,
-            padding: "3px 10px",
-            borderRadius: 4,
-            border: "1px solid var(--border)",
-            background: view === "graph" ? "var(--accent, #6366f1)" : "transparent",
-            color: view === "graph" ? "#fff" : "var(--text-secondary)",
-            cursor: "pointer",
-          }}
-        >
-          {t("view.graph")}
-        </button>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+          {(["tree", "graph"] as ViewMode[]).map((v) => (
+            <button key={v} type="button" onClick={() => setView(v)} style={{ fontSize: 12, padding: "3px 12px", borderRadius: 4, border: "1px solid var(--border)", background: "transparent", color: view === v ? "var(--text-primary, inherit)" : "var(--text-muted)", fontWeight: view === v ? 600 : 400, cursor: "pointer", outline: view === v ? "1px solid var(--border)" : "none" }}>
+              {v === "tree" ? t("view.tree") : t("view.graph")}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Tree view */}
       {view === "tree" && (
         <div>
           {data.downstream.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+            <p style={{ fontSize: 13, color: "var(--text-muted)", margin: 0 }}>
               {t("noDownstream", { count: data.changed_symbols.length })}
             </p>
           ) : (
             data.downstream.map((entry) => (
-              <DownstreamEntry
-                key={entry.symbol}
-                entry={entry}
-                repoFullName={repoFullName}
-                headSha={headSha}
-              />
+              <DownstreamEntry key={entry.symbol} entry={entry} repoFullName={repoFullName} headSha={headSha} />
             ))
           )}
         </div>
@@ -266,21 +157,11 @@ export function BlastRadiusBlock({ prId, repoFullName, headSha }: BlastRadiusBlo
       )}
 
       {/* Prior PRs placeholder */}
-      <details style={{ marginTop: 4 }}>
-        <summary
-          style={{
-            cursor: "pointer",
-            fontSize: 12,
-            color: "var(--text-muted)",
-            listStyle: "none",
-            userSelect: "none",
-          }}
-        >
+      <details style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+        <summary style={{ cursor: "pointer", fontSize: 12, color: "var(--text-muted)", listStyle: "none", userSelect: "none" }}>
           Prior PRs touching these files
         </summary>
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0 12px" }}>
-          TODO: no data source yet.
-        </p>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0 12px" }}>No data yet.</p>
       </details>
     </section>
   );
