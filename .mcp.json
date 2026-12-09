@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "command": "pnpm",
+      "args": ["-C", "server", "mcp"],
+      "env": {}
+    }
+  }
+}
