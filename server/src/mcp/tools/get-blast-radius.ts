@@ -4,8 +4,11 @@ import { BlastRadius } from '@devdigest/shared';
 import { apiGet, ApiClientError } from '../client.js';
 
 export const GetBlastRadiusInput = z.object({
-  pullId: z.string().min(1).describe('UUID of the pull request'),
+  repoId: z.string().uuid().describe('UUID of the repository'),
+  prNumber: z.number().int().positive().describe('Pull request number (e.g. 11)'),
 });
+
+const PrListItem = z.object({ id: z.string(), number: z.number() });
 
 export function registerGetBlastRadius(server: McpServer): void {
   server.registerTool(
@@ -20,7 +23,17 @@ export function registerGetBlastRadius(server: McpServer): void {
     },
     async (input) => {
       try {
-        const result = await apiGet(`/pulls/${input.pullId}/blast`, BlastRadius);
+        // Resolve PR UUID from repo + number
+        const pulls = await apiGet(`/repos/${input.repoId}/pulls`, z.array(PrListItem));
+        const pr = pulls.find((p) => p.number === input.prNumber);
+        if (!pr) {
+          return {
+            isError: true,
+            content: [{ type: 'text' as const, text: `PR #${input.prNumber} not found in repo ${input.repoId}` }],
+          };
+        }
+
+        const result = await apiGet(`/pulls/${pr.id}/blast`, BlastRadius);
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(result) }],
           structuredContent: result,
