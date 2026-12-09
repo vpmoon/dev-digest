@@ -44,17 +44,30 @@ export function mapBlastResult(result: BlastResult): BlastRadius {
   const seenEndpoints = new Set<string>();
   const seenCrons = new Set<string>();
 
+  // Build a lookup: symbol name → declaring file path (from changedSymbols)
+  const declaringFileBySymbol = new Map<string, string>();
+  for (const s of result.changedSymbols) {
+    declaringFileBySymbol.set(s.name, s.file);
+  }
+
   for (const [symbol, callers] of groups) {
     const cappedCallers = callers.slice(0, MAX_CALLERS_PER_SYMBOL);
 
-    // Collect endpoints and crons from factsByFile for each caller file (deduplicated per group)
+    // Collect endpoints and crons from factsByFile.
+    // Check both the caller files and the declaring file (e.g. a hook that
+    // calls fetch — the endpoint data lives on the hook file, not its callers).
     const groupEndpoints: string[] = [];
     const groupCrons: string[] = [];
     const seenInGroup = new Set<string>();
     const seenCronsInGroup = new Set<string>();
 
-    for (const caller of cappedCallers) {
-      const facts = factsByFile[caller.file];
+    const filesToScan = [
+      ...cappedCallers.map((c) => c.file),
+      declaringFileBySymbol.get(symbol),
+    ].filter((f): f is string => !!f);
+
+    for (const file of filesToScan) {
+      const facts = factsByFile[file];
       if (facts) {
         for (const ep of facts.endpoints) {
           if (!seenInGroup.has(ep)) {
