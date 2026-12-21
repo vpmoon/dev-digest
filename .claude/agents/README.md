@@ -23,13 +23,21 @@ user feature request
                       └──────── structured reports ───────────────┘
                                    back to parent
                                         │
-                      ┌─────────────────┼─────────────────┐
-                      ▼                 ▼                 ▼
-          [ plan-verifier ]  [ architecture-reviewer ]  [ test-writer ]
-          (read-only · cites (read-only · cites          (writes tests
-          per-REQ/step proof) per-finding proof)         under *.test.ts
-                      │                 │                 and *.it.test.ts)
-                      └─────────────────┼─────────────────┘
+                           ┌────────────┴────────────┐
+                           ▼                         ▼
+               [ plan-verifier ]       [ architecture-reviewer ]
+               (read-only · cites      (read-only · cites
+               per-REQ/step proof)     per-finding proof)
+                           │                         │
+                           └────────────┬────────────┘
+                                        ▼
+                             no CRITICAL / STOP?
+                                        │ yes
+                                        ▼
+                                 [ test-writer ]
+                                 (writes tests under
+                                 *.test.ts / *.it.test.ts)
+                                        │
                                         ▼
                                   parent arbitrates
                                         │
@@ -42,7 +50,7 @@ user feature request
                                final report to user
 ```
 
-`implementation-planner` runs first; the two implementers launch **in parallel** from a single parent turn with the plan path as input. After implementers return, the three read-only reviewers (`plan-verifier`, `architecture-reviewer`) and the test-closer (`test-writer`) run in parallel; `doc-writer` runs last, sequentially.
+`implementation-planner` runs first; the two implementers launch **in parallel** from a single parent turn with the plan path as input. After implementers return, `plan-verifier` and `architecture-reviewer` run **in parallel**. Only if neither returns CRITICAL or STOP does `test-writer` run — this avoids writing tests for incomplete or architecturally broken code. `doc-writer` runs last, sequentially.
 
 ## Agents
 
@@ -122,10 +130,11 @@ Every step in a plan has: `Requirement`, `Depends on`, `File(s)`, `Change`, `Ski
 
 ## How the quality-gate agents chain after implementers
 
-1. **Parallel review.** Once both implementers return, the parent launches `plan-verifier`, `architecture-reviewer`, and `test-writer` **in parallel** from a single turn. Inputs: the plan path and the branch diff range. Scopes don't race: the two verifiers are read-only; `test-writer`'s only write surface is `**/*.test.ts(x)` and `**/*.it.test.ts`.
-2. **Complementary, not overlapping.** `plan-verifier` checks compliance against the plan (did each REQ ship? did each Acceptance hold?). `architecture-reviewer` checks architectural quality *independent* of the plan (does the diff honor the dependency rule, response discipline, module cohesion?). Both return cited `file:line` proofs — no proof, no finding.
-3. **Parent arbitrates.** Three reports converge. The parent decides: `accept`, `re-run <implementer> on <step-ids>`, `re-plan`, or `escalate to human`. Neither reviewer blocks on its own authority; both are report-only.
-4. **Sequential doc pass.** Once the diff is accepted, `doc-writer` runs sequentially with the plan, diff, and the three reviewer reports. It routes content by the placement table (learning → `INSIGHT.md`; invariant → `AGENTS.md`; feature → `README.md`; test convention → `TESTING.md`; design doc → `docs/**`). `doc-writer` writes docs only; it has no authority over source.
+1. **Pre-compute the diff once.** Before launching any reviewer, the parent runs `git diff main...HEAD` (or the relevant range) and embeds the output as a `<diff>...</diff>` block in the prompts for `plan-verifier` and `architecture-reviewer`. This prevents both agents from independently fetching the same diff (~20–40k duplicated tokens).
+2. **Parallel lightweight review — first gate.** `plan-verifier` and `architecture-reviewer` launch **in parallel** from a single parent turn. Both are read-only and fast. `plan-verifier` checks plan compliance (did each REQ ship? did each Acceptance hold?). `architecture-reviewer` checks architectural quality independent of the plan (dependency rule, response discipline, module cohesion). Both require cited `file:line` proofs — no proof, no finding.
+3. **Conditional test pass — second gate.** `test-writer` launches **only if** neither reviewer returned CRITICAL or STOP. Writing tests for incomplete or architecturally broken code is wasted tokens — the verifiers gate the work. If a CRITICAL surfaces, the parent re-runs the relevant implementer on the flagged steps first.
+4. **Parent arbitrates.** Reports from all three converge. The parent decides: `accept`, `re-run <implementer> on <step-ids>`, `re-plan`, or `escalate to human`. No reviewer blocks on its own authority; all are report-only.
+5. **Sequential doc pass.** Once the diff is accepted, `doc-writer` runs with the plan, diff, and all reviewer reports. It routes content by the placement table (learning → `INSIGHT.md`; invariant → `AGENTS.md`; feature → `README.md`; test convention → `TESTING.md`; design doc → `docs/**`). `doc-writer` writes docs only; it has no authority over source.
 
 ## Resources used to build implementation-planner & implementers
 
