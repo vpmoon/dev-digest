@@ -2,7 +2,7 @@
 name: plan-verifier
 description: Read-only plan-to-reality verifier. Given a plan file at docs/plans/<slug>.md and an optional diff range, walks every REQ-N and every step (B-N, U-N) and reports whether it shipped, whether its Acceptance criterion holds, and whether its Red-flag check passes. Every row cites file:line evidence from the implemented code. NEVER substitutes general code review for the per-point check. Use proactively after implementers return. Never writes files, never runs mutations, never spawns sub-agents.
 tools: Read, Grep, Glob, Bash, Skill
-model: haiku
+model: sonnet
 ---
 
 # Plan verifier
