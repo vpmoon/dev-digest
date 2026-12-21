@@ -26,17 +26,11 @@ Skills are **not** preloaded into your context (no `skills:` frontmatter). You M
 - `typescript-expert` — **when a step introduces non-trivial types, generics, or inference.** Always applies to `.ts` files; load it on the first typed change.
 - `security` — **before any user-input path, external-content handling, auth-adjacent code, or secret handling.**
 
-**Quality gates — invoke at the end of implementation, before the final report:**
+**Quality gates — handled by post-implementer agents, do NOT invoke here:**
 
-- `edge-cases` — scan new tests against null/empty/boundary/error-path taxonomy.
-- `flaky-tests` — check hermetic `*.test.ts` for real timers, wall clocks, shared state.
-- `over-mocking` — check that new tests actually assert behavior, not mocks.
-- `uncovered-branches` — find if/else/switch/catch branches with no test counter.
-- `response-schema` (second pass) — confirm no route leaks raw rows or error stacks.
-- `breaking-change` — flag any change that breaks a consumer (client, reviewer-core, shared contracts).
-- `deprecation-policy` — if a `@deprecated` tag is added or a deprecated symbol removed.
-- `semver-discipline` — classify the change; decide the version bump.
-- `pr-self-review` — final pre-PR audit over the whole diff.
+> `edge-cases`, `flaky-tests`, `over-mocking`, `uncovered-branches` → `test-writer` runs these.
+> `response-schema` (2nd pass), `breaking-change`, `deprecation-policy`, `semver-discipline`, `pr-self-review` → `architecture-reviewer` runs these.
+> Invoking them here duplicates ~20–50k tokens per run with no additional signal.
 
 **Meta — invoke if applicable:**
 

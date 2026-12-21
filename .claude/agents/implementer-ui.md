@@ -25,16 +25,11 @@ Skills are **not** preloaded into your context (no `skills:` frontmatter). You M
 - `typescript-expert` — **when a step introduces non-trivial types, generics, or inference.** Always applies to `.ts`/`.tsx` files; load it on the first typed change.
 - `security` — **before any user-input path, URL construction, HTML rendering (`dangerouslySetInnerHTML`), or external-content display.**
 
-**Quality gates — invoke at the end of implementation, before the final report:**
+**Quality gates — handled by post-implementer agents, do NOT invoke here:**
 
-- `edge-cases` — scan new tests against null/empty/boundary/error-path taxonomy.
-- `flaky-tests` — check tests for real timers, wall clocks, shared state, un-awaited async.
-- `over-mocking` — check that component tests actually assert behavior, not mocks.
-- `uncovered-branches` — find decision points with no test counter.
-- `breaking-change` — flag any UI change that silently breaks consumers (route rename, props removal, exported component shape).
-- `deprecation-policy` — if a `@deprecated` tag is added or a deprecated component removed.
-- `semver-discipline` — classify the UI change; decide the version bump.
-- `pr-self-review` — final pre-PR audit over the whole diff.
+> `edge-cases`, `flaky-tests`, `over-mocking`, `uncovered-branches` → `test-writer` runs these.
+> `breaking-change`, `deprecation-policy`, `semver-discipline`, `pr-self-review` → `architecture-reviewer` runs these.
+> Invoking them here duplicates ~20–50k tokens per run with no additional signal.
 
 **Meta — invoke if applicable:**
 
