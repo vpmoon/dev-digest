@@ -8,6 +8,9 @@ Custom Claude Code sub-agents for the DevDigest project. This README is a **map*
 user feature request
        │
        ▼
+  [ spec-creator ]  ←── design sources, AskUserQuestion rounds
+       │ writes docs/specs/<module>/SPEC-<timestamp>-<slug>.md
+       ▼
    [ implementation-planner ] ── writes ──▶ docs/plans/<slug>.md
                                               │
                       ┌───────────── reads ───┴─── reads ─────────┐
@@ -43,6 +46,13 @@ user feature request
 
 ## Agents
 
+### [spec-creator.md](./spec-creator.md)
+- **Responsibility:** Writes a structured SDD spec for a feature. Analyzes design sources (Figma, screenshots) for missing states, corner cases, cross-module interactions, and UX gaps. Asks blocking clarifying questions before writing. Restricted to writing only under `docs/specs/`.
+- **Access:** `Read, Write, Grep, Glob, Bash, AskUserQuestion, WebFetch`. No `Edit`, no `Agent`.
+- **Model:** `sonnet`
+- **Input:** A feature description (text) + optional design sources (URLs or file paths).
+- **Output:** `docs/specs/<module>/SPEC-<timestamp>-<slug>.md` using EARS syntax, plus a one-line pointer message.
+
 ### [researcher.md](./researcher.md)
 - **Responsibility:** Read-only research across the project and the public web.
 - **Access:** `Read, Grep, Glob, WebFetch, WebSearch, Bash` (read-only allowlist), `AskUserQuestion`. No `Write`, `Edit`, `Agent`.
@@ -54,7 +64,7 @@ user feature request
 - **Responsibility:** Reviews requirements, clarifies ambiguities with the user, asks whether to run multi-agent or single-agent, then produces a self-contained implementation plan the implementers can execute without follow-up. Never writes specification documents.
 - **Access:** `Read, Grep, Glob, Bash` (read-only allowlist), `Skill`, `AskUserQuestion`. No `Write`, `Edit`, no `Agent`.
 - **Model:** `sonnet`
-- **Input:** A feature request (text) with optional requirements.
+- **Input:** A feature request (text) with optional requirements, OR a `spec-creator` spec file path (`docs/specs/**`), OR both (spec + original request for validation).
 - **Output:** Plan Markdown returned in final message (parent persists to `docs/plans/<slug>.md`). The plan contains `## Requirements`, `## Contracts`, `## Backend steps` + `## UI steps` (multi-agent) or `## Implementation steps` (single-agent), `## Skills to invoke`, `## Validation`.
 
 ### [implementer-backend.md](./implementer-backend.md)
