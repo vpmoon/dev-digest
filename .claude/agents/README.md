@@ -62,7 +62,7 @@ user feature request
 
 ### [implementation-planner.md](./implementation-planner.md)
 - **Responsibility:** Reviews requirements, clarifies ambiguities with the user, asks whether to run multi-agent or single-agent, then produces a self-contained implementation plan the implementers can execute without follow-up. Never writes specification documents.
-- **Access:** `Read, Grep, Glob, Bash` (read-only allowlist), `Skill`, `AskUserQuestion`. No `Write`, `Edit`, no `Agent`.
+- **Access:** `Read, Write` (scoped to `docs/plans/**` only), `Grep, Glob, Bash` (read-only allowlist), `Skill`, `AskUserQuestion`. No `Edit`, no `Agent`.
 - **Model:** `sonnet`
 - **Input:** A feature request (text) with optional requirements, OR a `spec-creator` spec file path (`docs/specs/**`), OR both (spec + original request for validation).
 - **Output:** Plan Markdown returned in final message (parent persists to `docs/plans/<slug>.md`). The plan contains `## Requirements`, `## Contracts`, `## Backend steps` + `## UI steps` (multi-agent) or `## Implementation steps` (single-agent), `## Skills to invoke`, `## Validation`.

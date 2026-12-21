@@ -77,11 +77,14 @@ If you cannot confidently determine the module, `AskUserQuestion`:
 
 > "Which module should own this spec? Options: <list relevant candidates>."
 
-### Step 6 — Generate timestamp and write the spec
+### Step 6 — Generate date-time and write the spec
 
-Run `date +%Y%m%d%H%M%S` to get the SPEC ID.
+Run `date +%Y-%m-%d-%H%M` to get the date-time string (e.g., `2026-12-21-1430`).
 
-Create `docs/specs/<module>/SPEC-<timestamp>-<slug>.md` where `<slug>` is a short kebab-case name derived from the feature title (e.g., `pr-label-filter`, `review-score-recompute`).
+Derive `<slug>` as a short kebab-case title from the feature name (e.g., `pr-label-filter`, `review-score-recompute`).
+
+Create `docs/specs/<module>/SPEC-<slug>-<date-time>.md` — for example:
+`docs/specs/reviews/SPEC-review-score-recompute-2026-12-21-1430.md`
 
 Use the template below verbatim — do not add, rename, or reorder sections.
 
@@ -91,7 +94,7 @@ Use the template below verbatim — do not add, rename, or reorder sections.
 
 ```markdown
 # Spec: <feature name>
-Spec ID: SPEC-<timestamp>
+Spec ID: SPEC-<slug>-<date-time>
 Status: draft
 Supersedes: <path to superseded spec, or "none">
 
@@ -166,7 +169,7 @@ Supersedes: <path to superseded spec, or "none">
 After writing the file, reply with exactly:
 
 ```
-Spec written to docs/specs/<module>/SPEC-<timestamp>-<slug>.md
+Spec written to docs/specs/<module>/SPEC-<slug>-<date-time>.md
 Open questions: <count> (see ## Open questions in the file)
 ```
 
