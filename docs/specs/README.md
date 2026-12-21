@@ -34,12 +34,14 @@ Every spec follows this structure:
 |---------|---------|
 | `Problem & user` | Who has the problem and why it matters now |
 | `Goals / Non-goals` | Explicit scope boundary |
-| `User stories` | As a … I want … so that … |
-| `Acceptance criteria (EARS)` | Verifiable requirements using EARS syntax |
-| `Edge cases` | Condition → expected behavior pairs |
-| `Non-functional requirements` | Performance, accessibility, security bounds |
-| `Inputs and provenance` | Every input, its source, and validation |
+| `User stories` | Numbered `US-N`: As a … I want … so that … |
+| `Acceptance criteria (EARS)` | Numbered `AC-N` with `[US-N]` trace and `_Verify:` hint |
+| `Edge cases` | Numbered `EC-N [AC-N]`: condition → expected behavior |
+| `Non-functional requirements` | Numbered `NFR-N` with category and measurable bound |
+| `Inputs and provenance` | Every input, its source, trust level, and validation |
 | `Untrusted inputs` | Trust-boundary crossings and how each is handled |
+| `Recommendations` | Non-mandatory findings from INSIGHT.md / research / design analysis |
+| `Traceability matrix` | US → AC → EC cross-reference table |
 | `Open questions` | Unresolved items that must be answered before `approved` |
 
 ## Acceptance criteria convention (EARS)

@@ -47,11 +47,11 @@ user feature request
 ## Agents
 
 ### [spec-creator.md](./spec-creator.md)
-- **Responsibility:** Writes a structured SDD spec for a feature. Analyzes design sources (Figma, screenshots) for missing states, corner cases, cross-module interactions, and UX gaps. Asks blocking clarifying questions before writing. Restricted to writing only under `docs/specs/`.
-- **Access:** `Read, Write, Grep, Glob, Bash, AskUserQuestion, WebFetch`. No `Edit`, no `Agent`.
+- **Responsibility:** Writes a structured SDD spec for a feature. Spawns `researcher` sub-agents in parallel to read INSIGHT.md files for affected modules and find existing contracts. Analyzes design sources for missing states, corner cases, cross-module interactions, and UX gaps. Asks blocking clarifying questions. Writes a spec with EARS acceptance criteria, traceability matrix (US → AC → EC), NFR hints, verification hints, and recommendations. Restricted to writing only under `docs/specs/`.
+- **Access:** `Read, Write, Grep, Glob, Bash, AskUserQuestion, WebFetch, Agent`. No `Edit`.
 - **Model:** `sonnet`
 - **Input:** A feature description (text) + optional design sources (URLs or file paths).
-- **Output:** `docs/specs/<module>/SPEC-<timestamp>-<slug>.md` using EARS syntax, plus a one-line pointer message.
+- **Output:** `docs/specs/<module>/SPEC-<slug>-<YYYY-MM-DD-HHMM>.md` — full SDD spec plus a one-line pointer message.
 
 ### [researcher.md](./researcher.md)
 - **Responsibility:** Read-only research across the project and the public web.
