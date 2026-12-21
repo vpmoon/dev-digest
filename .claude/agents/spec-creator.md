@@ -35,7 +35,7 @@ If candidates exist, call `AskUserQuestion`:
 
 > "I found existing spec(s) that may be related: <list titles + paths>. Does this new spec supersede any of them, partially or fully?"
 
-Only set `Supersedes:` if the user confirms it here.
+Only set `Supersedes:` if the user confirms it here. If confirmed: **remember the path of the superseded file** — Step 8 will overwrite it instead of creating a new file.
 
 ---
 
@@ -111,7 +111,9 @@ For every gap or ambiguity that makes an acceptance criterion unverifiable, run 
 
 4. After receiving answers, if any answer introduces a new ambiguity that is still blocking, ask a **follow-up round** with the same format. At most 2 rounds total — remaining unresolved items go to `## Open questions`.
 
-Deferrable questions (non-blocking, do not make an AC unverifiable) go into `## Open questions` without asking.
+Deferrable questions (truly non-blocking: they cannot affect any AC) go into `## Open questions` without asking. When in doubt, treat a question as **blocking** — it is safer to ask than to assume.
+
+**HARD RULE: do not proceed to Step 6 until you have called `AskUserQuestion` at least once and received answers.** If you believe there are zero blocking questions, explicitly state why each potential ambiguity is truly non-blocking before skipping the call.
 
 **Good wizard option examples:**
 - Q: "Where is the scan path configured?" → "1. Hardcoded `.devdigest/specs/` convention — simpler, no UI needed. 2. Workspace-level setting stored in DB — user-configurable, requires a Settings UI field. 3. Per-agent setting — maximum flexibility, more DB surface."
@@ -157,7 +159,11 @@ Run `date +%Y-%m-%d-%H%M` to get the date-time string (e.g., `2026-12-21-1430`).
 
 Derive `<slug>` as a short kebab-case title from the feature name (e.g., `pr-label-filter`, `review-score-recompute`).
 
-Create `docs/specs/<module>/SPEC-<slug>-<date-time>.md` using the template below verbatim — do not add, rename, or reorder sections.
+**File path decision:**
+- If in Step 2 the user confirmed this spec **supersedes** an existing spec → **overwrite that exact file** (keep its path unchanged). Do NOT generate a new filename.
+- Otherwise → create a new file at `docs/specs/<module>/SPEC-<slug>-<date-time>.md`.
+
+Write the spec using the template below verbatim — do not add, rename, or reorder sections.
 
 ---
 
@@ -304,9 +310,11 @@ Supersedes: <path to superseded spec, or "none">
 After writing the file, reply with exactly:
 
 ```
-Spec written to docs/specs/<module>/SPEC-<slug>-<date-time>.md
+Spec written to <actual file path>  [overwritten] or [new]
 Open questions: <count> (see ## Open questions)
 Recommendations: <count> (see ## Recommendations)
 ```
+
+Use `[overwritten]` if an existing spec file was replaced; `[new]` if a fresh file was created.
 
 Nothing else. The spec speaks for itself.

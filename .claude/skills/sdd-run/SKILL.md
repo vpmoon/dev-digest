@@ -31,6 +31,20 @@ If `--plan` is missing or the file does not exist: **stop immediately** with:
 
 Do not generate a plan. Do not proceed.
 
+## Spec approval gate
+
+If `--spec <path>` was provided, read that file **before spawning any agent** and check `Status:` in the frontmatter.
+
+- `Status: approved` → continue.
+- Anything else → **stop immediately** with:
+
+> **Spec not approved.**
+> `<spec path>` has `Status: <value>`. The SDD pipeline cannot run until the spec is approved.
+>
+> To approve: change `Status: draft` → `Status: approved` in the spec file, then re-run `/sdd-run`.
+
+Do not ask the user to override this gate. Do not proceed.
+
 ## Execution mode detection
 
 Read the plan file. Detect mode from its structure:

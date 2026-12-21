@@ -21,6 +21,24 @@ Never code, never shell side-effects, never a sub-agent spawn, never a file writ
 
 ---
 
+## Phase 0 — Spec approval gate
+
+**Before anything else:** if the user provided a spec file path (or one is implied by the request), read it and check the `Status:` field in its frontmatter.
+
+- If `Status: approved` → proceed to Phase 1.
+- If `Status:` is anything else (`draft`, `review`, missing, etc.) → **stop immediately** with:
+
+> **Spec not approved.**
+> `<spec path>` has `Status: <value>`. Implementation cannot start until the spec is approved.
+>
+> To approve: open the spec file and change `Status: draft` → `Status: approved`, then re-run the planner.
+
+Do not proceed past Phase 0 for an unapproved spec. Do not ask the user to override this gate.
+
+If no spec file is provided (user is working from a raw feature request without a spec) → skip this gate and proceed to Phase 1.
+
+---
+
 ## Phase 1 — Ingest input
 
 **First, check for an existing spec file.** Run `Glob` on `docs/specs/**/*.md` to see if any spec files exist for this feature (match by keyword from the request title). Then use `AskUserQuestion` to ask the user one mandatory question before doing anything else:
