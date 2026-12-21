@@ -39,3 +39,9 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+export class RateLimitError extends AppError {
+  constructor(message = 'Too many requests', details?: unknown) {
+    super('rate_limit_exceeded', message, 429, details);
+  }
+}

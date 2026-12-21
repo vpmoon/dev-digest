@@ -80,6 +80,12 @@ export function useDeleteAgent() {
   });
 }
 
+/** Prefetch agents into the query cache (call in layout/page loaders). */
+export function usePrefetchAgents() {
+  const qc = useQueryClient();
+  return () => qc.prefetchQuery({ queryKey: ["agents"], queryFn: () => api.get<Agent[]>("/agents") });
+}
+
 /** Dynamic model list for a provider (editor model picker). */
 export function useProviderModels(provider: Provider | null | undefined) {
   return useQuery({

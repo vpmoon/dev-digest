@@ -17,7 +17,14 @@
  * The constructor takes ONLY a Container. No astgrep / depgraph / tokenizer
  * deps are imported here — those land later and plug into this same shell.
  */
-import type { CodeSymbol, RepoRef } from '@devdigest/shared';
+import type { CodeSymbol, ConventionsSummary, RepoRef } from '@devdigest/shared';
+import {
+  extractNamingPatterns,
+  extractFileStructurePatterns,
+  extractImportPatterns,
+  extractTestFilePatterns,
+  extractErrorHandlingPatterns,
+} from './conventions-extract.js';
 import type { Container } from '../../platform/container.js';
 import { extractEndpoints } from '../../adapters/codeindex/extract.js';
 import {
@@ -373,7 +380,7 @@ export class RepoIntelService implements RepoIntel {
 
     // Precomputed facts per caller file (endpoints + crons), so consumers can
     // attribute them to the changed symbol whose callers live in that file.
-    const facts = await this.repo.getFileFacts(repoId, callerFiles);
+    const facts = await this.repo.getFileFacts(repoId, [...new Set([...callerFiles, ...changedFiles])]);
     const endpoints = new Set<string>();
     const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
     for (const f of facts) {
@@ -629,6 +636,49 @@ export class RepoIntelService implements RepoIntel {
   /** Top-N files by rank, minus tests/configs/migrations — conventions sample. */
   async getConventionSamples(repoId: string, n: number): Promise<string[]> {
     return this.getTopFilesByRank(repoId, n);
+  }
+
+  /**
+   * Derive a `ConventionsSummary` from already-indexed DB rows. No LLM calls,
+   * no clone reads — purely pattern-counts over `symbols`, `file_rank`, and
+   * `file_facts`.
+   *
+   * Returns a degraded-but-valid response (all empty arrays + `degraded: true`)
+   * when:
+   *   - `repoIntelEnabled` is false, OR
+   *   - the repo does not exist in the DB.
+   */
+  async getConventionsSummary(repoId: string): Promise<ConventionsSummary> {
+    const degraded = (reason: string): ConventionsSummary => ({
+      repoId,
+      degraded: true,
+      degradedReason: reason,
+      namingPatterns: [],
+      fileStructurePatterns: [],
+      importPatterns: [],
+      testFilePatterns: [],
+      errorHandlingPatterns: [],
+    });
+
+    if (!this.container.config.repoIntelEnabled) {
+      return degraded('flag_off');
+    }
+
+    const repo = await this.repo.getRepoBasics(repoId);
+    if (!repo) {
+      return degraded('no_data');
+    }
+
+    const rows = await this.repo.getConventionsSummaryRows(repoId);
+
+    return {
+      repoId,
+      namingPatterns: extractNamingPatterns(rows),
+      fileStructurePatterns: extractFileStructurePatterns(rows),
+      importPatterns: extractImportPatterns(rows),
+      testFilePatterns: extractTestFilePatterns(rows),
+      errorHandlingPatterns: extractErrorHandlingPatterns(rows),
+    };
   }
 
   /**

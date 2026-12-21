@@ -173,7 +173,7 @@ export function usePrIntent(prId: string | null | undefined) {
       try {
         return await api.get<import("@devdigest/shared").PrIntentRecord>(`/pulls/${prId}/intent`);
       } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return undefined;
+        if (err instanceof ApiError && err.status === 404) return null;
         throw err;
       }
     },

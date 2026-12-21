@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { apiPost, ApiClientError } from '../client.js';
+import { apiGet, apiPost, ApiClientError } from '../client.js';
 
 export const RunAgentOnPrInput = z.object({
-  pullId: z.string().min(1).describe('UUID of the pull request to review'),
+  repoId: z.string().uuid().describe('UUID of the repository'),
+  prNumber: z.number().int().positive().describe('Pull request number (e.g. 11)'),
   agentId: z.string().min(1).describe('UUID of the agent to run'),
 });
+
+const PrListItem = z.object({ id: z.string(), number: z.number() });
 
 const RunReviewResponse = z.object({
   pr_id: z.string(),
@@ -25,7 +28,7 @@ export function registerRunAgentOnPr(server: McpServer): void {
     {
       title: 'Run Agent on PR',
       description:
-        'Start an AI review of a pull request. Requires pullId (PR UUID) and agentId (agent UUID). Use list_agents first to get a valid agentId. Returns run results when complete.',
+        'Start an AI review of a pull request. Requires repoId (repo UUID), prNumber (PR number), and agentId (agent UUID). Use list_agents first to get a valid agentId. Returns run results when complete.',
       inputSchema: RunAgentOnPrInput.shape,
       outputSchema: RunAgentOnPrOutputSchema.shape,
       annotations: {
@@ -37,8 +40,17 @@ export function registerRunAgentOnPr(server: McpServer): void {
     },
     async (input) => {
       try {
+        const pulls = await apiGet(`/repos/${input.repoId}/pulls`, z.array(PrListItem));
+        const pr = pulls.find((p) => p.number === input.prNumber);
+        if (!pr) {
+          return {
+            isError: true,
+            content: [{ type: 'text' as const, text: `PR #${input.prNumber} not found in repo ${input.repoId}` }],
+          };
+        }
+
         const result = await apiPost(
-          `/pulls/${input.pullId}/review`,
+          `/pulls/${pr.id}/review`,
           { agentId: input.agentId },
           RunReviewResponse,
         );

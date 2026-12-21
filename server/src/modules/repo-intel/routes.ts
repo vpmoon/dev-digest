@@ -12,6 +12,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { ConventionsSummary } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { RepoIntelService } from './service.js';
@@ -37,6 +38,15 @@ export default async function repoIntelRoutes(appBase: FastifyInstance) {
       // facade itself is tenant-agnostic (consistent with blast routes).
       await getContext(container, req);
       return container.repoIntel.getIndexState(req.params.id);
+    },
+  );
+
+  app.get(
+    '/repos/:id/conventions-summary',
+    { schema: { params: IdParams, response: { 200: ConventionsSummary } } },
+    async (req): Promise<ConventionsSummary> => {
+      await getContext(container, req);
+      return container.repoIntel.getConventionsSummary(req.params.id);
     },
   );
 

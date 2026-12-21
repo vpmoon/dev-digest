@@ -52,6 +52,8 @@ export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  degraded: z.boolean().optional(),
+  degraded_reason: z.string().optional(),
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 
