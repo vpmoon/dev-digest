@@ -8,7 +8,7 @@ Custom Claude Code sub-agents for the DevDigest project. This README is a **map*
 user feature request
        │
        ▼
-   [ planner ] ─────── writes ───────▶ docs/plans/<slug>.md
+   [ implementation-planner ] ── writes ──▶ docs/plans/<slug>.md
                                               │
                       ┌───────────── reads ───┴─── reads ─────────┐
                       ▼                                           ▼
@@ -39,7 +39,7 @@ user feature request
                                final report to user
 ```
 
-Planner runs first; the two implementers launch **in parallel** from a single parent turn with the plan path as input. After implementers return, the three read-only reviewers (`plan-verifier`, `architecture-reviewer`) and the test-closer (`test-writer`) run in parallel; `doc-writer` runs last, sequentially.
+`implementation-planner` runs first; the two implementers launch **in parallel** from a single parent turn with the plan path as input. After implementers return, the three read-only reviewers (`plan-verifier`, `architecture-reviewer`) and the test-closer (`test-writer`) run in parallel; `doc-writer` runs last, sequentially.
 
 ## Agents
 
@@ -50,12 +50,12 @@ Planner runs first; the two implementers launch **in parallel** from a single pa
 - **Input:** A research question (text).
 - **Output:** Structured markdown report in the reply (no files written).
 
-### [planner.md](./planner.md)
-- **Responsibility:** Turns a feature request into a self-contained implementation plan the two implementers can execute without follow-up.
-- **Access:** `Read, Grep, Glob, Write` (scoped to `docs/plans/**` only), `Bash` (read-only allowlist), `Skill`. No `Edit`, no `Agent`.
+### [implementation-planner.md](./implementation-planner.md)
+- **Responsibility:** Reviews requirements, clarifies ambiguities with the user, asks whether to run multi-agent or single-agent, then produces a self-contained implementation plan the implementers can execute without follow-up. Never writes specification documents.
+- **Access:** `Read, Grep, Glob, Bash` (read-only allowlist), `Skill`, `AskUserQuestion`. No `Write`, `Edit`, no `Agent`.
 - **Model:** `sonnet`
-- **Input:** A feature request (text).
-- **Output:** Plan file at `docs/plans/<slug>.md` + a one-line pointer message. The plan contains `## Requirements`, `## Contracts`, `## Backend steps`, `## UI steps`, `## Skills to invoke`, `## Validation`.
+- **Input:** A feature request (text) with optional requirements.
+- **Output:** Plan Markdown returned in final message (parent persists to `docs/plans/<slug>.md`). The plan contains `## Requirements`, `## Contracts`, `## Backend steps` + `## UI steps` (multi-agent) or `## Implementation steps` (single-agent), `## Skills to invoke`, `## Validation`.
 
 ### [implementer-backend.md](./implementer-backend.md)
 - **Responsibility:** Executes `## Backend steps` and `## Contracts` of a plan. Owns writes to shared Zod contracts.
@@ -99,9 +99,9 @@ Planner runs first; the two implementers launch **in parallel** from a single pa
 - **Input:** Plan path + diff range + reviewer reports (plan-verifier, architecture-reviewer, test-writer); or just a diff range; or a specific doc-update request.
 - **Output:** Edited docs + a report listing docs touched with placement rationale, INSIGHT entries added (dated), and open documentation debt.
 
-## How planner and implementers chain
+## How implementation-planner and implementers chain
 
-1. **Plan.** Parent invokes `planner`. It explores the repo read-only, writes `docs/plans/<slug>.md`, and replies with the path.
+1. **Plan.** Parent invokes `implementation-planner`. It reviews requirements, clarifies with the user, asks for execution mode, then returns the plan in its final message. The parent persists it to `docs/plans/<slug>.md`.
 2. **Execute in parallel.** Parent launches `implementer-backend` and `implementer-ui` in the same turn, passing the plan path to both. Scopes are disjoint (`server/**` vs `client/**`), so they do not race on source files.
 3. **Shared-contract handoff.** When a shared Zod schema changes, backend writes `server/src/vendor/shared/**` first. UI codes against the planned shape; if the file isn't updated yet, UI marks the step `blocked on B<n>` and continues with non-blocked work.
 4. **Report.** Each implementer returns a fixed-anchor report (status, steps with `Acceptance` + `Red-flag` results, requirements coverage, verification output). Parent diffs the two reports to decide next action.
@@ -117,7 +117,7 @@ Every step in a plan has: `Requirement`, `Depends on`, `File(s)`, `Change`, `Ski
 3. **Parent arbitrates.** Three reports converge. The parent decides: `accept`, `re-run <implementer> on <step-ids>`, `re-plan`, or `escalate to human`. Neither reviewer blocks on its own authority; both are report-only.
 4. **Sequential doc pass.** Once the diff is accepted, `doc-writer` runs sequentially with the plan, diff, and the three reviewer reports. It routes content by the placement table (learning → `INSIGHT.md`; invariant → `AGENTS.md`; feature → `README.md`; test convention → `TESTING.md`; design doc → `docs/**`). `doc-writer` writes docs only; it has no authority over source.
 
-## Resources used to build planner & implementers
+## Resources used to build implementation-planner & implementers
 
 ### External
 
@@ -125,14 +125,14 @@ Every step in a plan has: `Requirement`, `Depends on`, `File(s)`, `Change`, `Ski
 - [Run Claude Code Subagents in Parallel Without Clobbering](https://youcanbuildthings.substack.com/p/run-claude-code-subagents-in-parallel) — parallel-execution pitfalls (silent file collisions), handoff-file pattern over JSON, single-writer rules for shared files.
 - [Claude Code Subagents: how to write custom subagents](https://fablerlabs.com/claude-code-subagents) — anti-patterns catalogue (single responsibility, specific descriptions, `disallowedTools` usage).
 - [Claude Code Subagents Guide: Frontmatter & Failure Modes](https://yozm.blog/en/claude-code-subagent-productivity-guide) — description-length caveats, proactive-invocation triggers in `description:`.
-- [Claude Code Subagents and Multi-Agent Workflows 2026](https://explainx.ai/blog/claude-code-subagents-multi-agent-workflows-2026) — planner → implementer chaining patterns, strict-mode stop-and-report discipline.
+- [Claude Code Subagents and Multi-Agent Workflows 2026](https://explainx.ai/blog/claude-code-subagents-multi-agent-workflows-2026) — implementation-planner → implementer chaining patterns, strict-mode stop-and-report discipline.
 
 ### Internal
 
 - [`../../AGENTS.md`](../../AGENTS.md) — project invariants baked into every agent: `LocalNoAuthProvider`, grounding mandatory, `INJECTION_GUARD` on untrusted text, mixed package managers (`pnpm` for server/client, `npm` for `reviewer-core`), secrets off-repo, migrations not auto-applied.
-- [`researcher.md`](./researcher.md) — baseline agent template. Frontmatter shape, read-only `Bash` allowlist, structured-output protocol, and the "stop and report" pattern were copied forward to planner + implementers.
+- [`researcher.md`](./researcher.md) — baseline agent template. Frontmatter shape, read-only `Bash` allowlist, structured-output protocol, and the "stop and report" pattern were copied forward to implementation-planner + implementers.
 - [`../skills/README.md`](../skills/README.md) — skill catalogue. Implementers invoke skills via the `Skill` tool on demand; no skill bodies are preloaded into context.
-- Module `INSIGHT.md` files (linked from `AGENTS.md`) — per-module learnings the planner consults when scoping steps. Implementers may append to them via the `engineering-insights` skill.
+- Module `INSIGHT.md` files (linked from `AGENTS.md`) — per-module learnings the `implementation-planner` consults when scoping steps. Implementers may append to them via the `engineering-insights` skill.
 
 ## Resources used to build quality-gate & doc agents
 
@@ -173,8 +173,8 @@ Every step in a plan has: `Requirement`, `Depends on`, `File(s)`, `Change`, `Ski
 - **No preloaded skills.** `skills:` frontmatter is intentionally omitted. Agents invoke the `Skill` tool at the moments listed in their body.
 - **No `Agent` tool on implementers or researcher.** Sub-agents cannot spawn sub-agents.
 - **Disjoint write scopes.** Backend writes `server/`, `reviewer-core/`, `server/src/vendor/shared/`. UI writes `client/`. Neither writes root `package.json` / `pnpm-lock.yaml` — new dependencies are reported, not installed.
-- **Plans are immutable during implementation.** Implementers never edit `docs/plans/**`. Changes to a plan mean the planner reruns and writes `<slug>-v2.md`.
-- **Model: `sonnet` for all four.** Change per invocation if a planner needs deeper reasoning.
+- **Plans are immutable during implementation.** Implementers never edit `docs/plans/**`. Changes to a plan mean `implementation-planner` reruns and writes `<slug>-v2.md`.
+- **Model: `sonnet` for all four.** Change per invocation if deeper reasoning is needed.
 - **Disjoint write scopes (extended for the quality-gate agents).** `test-writer` writes only `**/*.test.ts(x)` and `**/*.it.test.ts`. `architecture-reviewer` and `plan-verifier` write nothing. `doc-writer` writes only docs (`README.md`, `AGENTS.md`, `INSIGHT.md`, `TESTING.md`, `docs/**`). None of them touch source, root `package.json`, or lockfiles.
 - **Append-only `INSIGHT.md`.** Only `doc-writer` edits `INSIGHT.md`, and only via the `engineering-insights` skill, in append-only dated-entry format. Implementers do not append to `INSIGHT.md` during feature work — they report learnings for `doc-writer` to route.
 - **Every finding has a proof.** `architecture-reviewer` and `plan-verifier` never emit a claim without `file:line` evidence. A finding without a proof is dropped, not softened. Severity (CRITICAL / MAJOR / MINOR / INFO) is pinned to a skill-rule classification, not vibe-graded.
