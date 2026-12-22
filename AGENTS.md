@@ -70,5 +70,8 @@ Module INSIGHT.md files:
 - [`reviewer-core/INSIGHT.md`](./reviewer-core/INSIGHT.md)
 - [`e2e/INSIGHT.md`](./e2e/INSIGHT.md)
 
+## Collaboration rules
+- Before rewriting an existing file (using the Write tool), propose the approach and wait for user confirmation. Small targeted edits with the Edit tool do not require confirmation.
+
 ## Course arc note
 L01: `engineering-insights` skill written; manual wrap-up required after each qualifying session. L06: Stop hook automates capture — until then, "if it requires a human trigger, it won't happen consistently enough to be useful" (MindStudio, `engineering-insights-research.md §1`).
