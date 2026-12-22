@@ -84,14 +84,16 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const { data: reviews } = usePrReviews(prId);
 
   // Scroll to file row when ?file=<path> search param is present (REQ-9, S10).
+  // Depends on smartDiff so it re-fires once grouped file rows appear in the DOM.
   const fileParam = searchParams.get("file");
   React.useEffect(() => {
     if (!fileParam) return;
-    const el = document.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(fileParam)}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [fileParam]);
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(fileParam)}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fileParam, smartDiff]);
 
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
