@@ -92,6 +92,20 @@
       "when": 1796516877848,
       "tag": "0012_pr_intent_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797893406025,
+      "tag": "0013_gifted_valeria_richards",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797894002571,
+      "tag": "0014_nifty_ultimo",
+      "breakpoints": true
     }
   ]
 }

@@ -35,7 +35,8 @@
       "Bash(pnpm -C server exec vitest run src/modules/reviews/smart-diff/classifier.test.ts --reporter verbose)",
       "Bash(pnpm *)",
       "WebFetch(domain:theroadtoenterprise.com)",
-      "Bash(npm info *)"
+      "Bash(npm info *)",
+      "Skill(drizzle-orm-patterns)"
     ]
   }
 }

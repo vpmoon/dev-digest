@@ -14,6 +14,7 @@ import { PreviewTab } from "./_components/PreviewTab";
 import { StatsTab } from "./_components/StatsTab";
 import { EvalsTab } from "./_components/EvalsTab";
 import { VersionsTab } from "./_components/VersionsTab";
+import { ContextTab } from "./_components/ContextTab/ContextTab";
 import { s } from "./styles";
 
 export function SkillEditor({
@@ -74,6 +75,7 @@ export function SkillEditor({
         {tab === "evals" && <EvalsTab skill={skill} />}
         {tab === "stats" && <StatsTab skill={skill} />}
         {tab === "versions" && <VersionsTab skill={skill} />}
+        {tab === "context" && <ContextTab skill={skill} />}
       </div>
     </div>
   );
