@@ -90,7 +90,8 @@ export function ReviewFocusBlock({ items }: ReviewFocusBlockProps) {
               href={`?tab=diff&file=${encodeURIComponent(item.file)}`}
               style={styles.link}
             >
-              {item.file}:{item.line} &mdash; {item.reason}
+              <span style={styles.linkFile}>{item.file}:{item.line}</span>
+              <span style={styles.linkReason}> — {item.reason}</span>
             </a>
           </li>
         ))}
