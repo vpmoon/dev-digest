@@ -18,7 +18,7 @@ import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 
 /** `/context/files/:path` — `:path` is a URI-encoded relative file path. */
-const FilePathParams = z.object({ path: z.string().min(1) });
+const FilePathQuery = z.object({ path: z.string().min(1) });
 
 /** `/context/index-status` optional `?repoId` query. */
 const IndexStatusQuery = z.object({ repoId: z.string().uuid().optional() });
@@ -93,17 +93,17 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
    * Return the raw markdown content of a registered context file.
    */
   app.get(
-    '/context/files/:path/content',
+    '/context/files/content',
     {
       schema: {
-        params: FilePathParams,
+        querystring: FilePathQuery,
         response: { 200: ContextFileContent },
       },
     },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const cloneRoot = await contextRepo.resolveCloneRoot(workspaceId);
-      const content = await contextService.readFile(workspaceId, req.params.path, cloneRoot);
+      const content = await contextService.readFile(workspaceId, req.query.path, cloneRoot);
       return { content };
     },
   );
@@ -114,10 +114,10 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
    * Returns 400 on path traversal (REQ-17).
    */
   app.put(
-    '/context/files/:path',
+    '/context/files',
     {
       schema: {
-        params: FilePathParams,
+        querystring: FilePathQuery,
         body: UpdateContextFileBody,
         response: { 200: ContextFileContent },
       },
@@ -125,10 +125,9 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       const cloneRoot = await contextRepo.resolveCloneRoot(workspaceId);
-      await contextService.writeFile(workspaceId, req.params.path, req.body.content, cloneRoot);
-      // Update the size in context_docs if the file is registered.
+      await contextService.writeFile(workspaceId, req.query.path, req.body.content, cloneRoot);
       const byteLength = Buffer.byteLength(req.body.content, 'utf-8');
-      await contextRepo.updateSizeByPath(workspaceId, req.params.path, byteLength);
+      await contextRepo.updateSizeByPath(workspaceId, req.query.path, byteLength);
       return { content: req.body.content };
     },
   );
@@ -138,16 +137,16 @@ export default async function projectContextRoutes(appBase: FastifyInstance) {
    * Returns how many agents have attached this document.
    */
   app.get(
-    '/context/files/:path/usage',
+    '/context/files/usage',
     {
       schema: {
-        params: FilePathParams,
+        querystring: FilePathQuery,
         response: { 200: ContextDocUsage },
       },
     },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
-      return contextRepo.getUsageByPath(workspaceId, req.params.path);
+      return contextRepo.getUsageByPath(workspaceId, req.query.path);
     },
   );
 

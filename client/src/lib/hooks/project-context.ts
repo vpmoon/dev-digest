@@ -42,7 +42,7 @@ export function useContextIndexStatus() {
 export function useContextFileContent(path: string | null | undefined) {
   return useQuery<ContextFileContent>({
     queryKey: ["context", "file-content", path],
-    queryFn: () => api.get<ContextFileContent>(`/context/files/${encodeURIComponent(path!)}/content`),
+    queryFn: () => api.get<ContextFileContent>(`/context/files/content?path=${encodeURIComponent(path!)}`),
     enabled: !!path,
   });
 }
@@ -50,7 +50,7 @@ export function useContextFileContent(path: string | null | undefined) {
 export function useContextFileUsage(path: string | null | undefined) {
   return useQuery<ContextDocUsage>({
     queryKey: ["context", "file-usage", path],
-    queryFn: () => api.get<ContextDocUsage>(`/context/files/${encodeURIComponent(path!)}/usage`),
+    queryFn: () => api.get<ContextDocUsage>(`/context/files/usage?path=${encodeURIComponent(path!)}`),
     enabled: !!path,
   });
 }
@@ -63,7 +63,7 @@ export function useUpdateContextFile() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ path, content }: { path: string; content: string }) =>
-      api.put<void>(`/context/files/${encodeURIComponent(path)}`, { content }),
+      api.put<void>(`/context/files?path=${encodeURIComponent(path)}`, { content }),
     onSuccess: (_data, { path }) => {
       void qc.invalidateQueries({ queryKey: ["context", "file-content", path] });
       void qc.invalidateQueries({ queryKey: ["context", "docs"] });

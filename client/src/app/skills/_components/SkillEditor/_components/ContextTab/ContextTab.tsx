@@ -6,6 +6,22 @@ import React from "react";
 import { Badge, Icon, Skeleton } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   useContextDocs,
   useSkillContext,
   useAttachSkillContextDoc,
@@ -18,55 +34,40 @@ import { ContextDocPreviewModal } from "../../../../../../components/ContextDocP
 import { useToast } from "../../../../../../lib/toast";
 
 // ---------------------------------------------------------------------------
-// Row component
+// Sortable row (attached docs only)
 // ---------------------------------------------------------------------------
 
-function SkillContextRow({
+function SortableRow({
   doc,
-  isAttached,
   onToggle,
   onPreview,
-  onMoveUp,
-  onMoveDown,
-  canMoveUp,
-  canMoveDown,
 }: {
   doc: ContextDoc;
-  isAttached: boolean;
   onToggle: () => void;
   onPreview: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
 }) {
-  // Keyboard reorder on drag handle: Arrow Up / Down (NFR-7)
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (canMoveUp) onMoveUp();
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      if (canMoveDown) onMoveDown();
-    }
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: doc.id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "7px 16px",
+    borderBottom: "1px solid var(--border)",
+    background: isDragging ? "var(--bg-elevated)" : undefined,
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        padding: "7px 16px",
-        borderBottom: "1px solid var(--border)",
-      }}
-    >
-      {/* Drag handle (keyboard reorder) */}
+    <div ref={setNodeRef} style={style}>
       <button
         type="button"
-        aria-label={`Reorder ${doc.name} — use arrow keys`}
-        onKeyDown={handleKeyDown}
-        disabled={!isAttached}
+        aria-label={`Drag to reorder ${doc.name}`}
+        {...attributes}
+        {...listeners}
         style={{
           display: "flex",
           alignItems: "center",
@@ -75,54 +76,80 @@ function SkillContextRow({
           height: 20,
           background: "none",
           border: "none",
-          cursor: isAttached ? "grab" : "default",
-          color: isAttached ? "var(--text-muted)" : "var(--border)",
+          cursor: "grab",
+          color: "var(--text-muted)",
           padding: 0,
           flexShrink: 0,
+          touchAction: "none",
         }}
       >
         <Icon.Menu size={14} />
       </button>
-
-      {/* Attach / detach checkbox */}
       <input
         type="checkbox"
         id={`skill-ctx-doc-${doc.id}`}
-        checked={isAttached}
+        checked
         onChange={onToggle}
-        aria-label={`${isAttached ? "Detach" : "Attach"} ${doc.name}`}
+        aria-label={`Detach ${doc.name}`}
         style={{ flexShrink: 0 }}
       />
-
-      {/* Filename */}
       <span style={{ flex: 1, fontSize: 13, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {doc.name}
       </span>
-
-      {/* Folder tag */}
       {doc.folder && (
         <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
           {doc.folder}
         </span>
       )}
-
-      {/* Preview button */}
       <button
         type="button"
         onClick={onPreview}
         aria-label={`Preview ${doc.name}`}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 4,
-          background: "none",
-          border: "1px solid var(--border)",
-          borderRadius: 4,
-          cursor: "pointer",
-          color: "var(--text-muted)",
-          flexShrink: 0,
-        }}
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 4, background: "none", border: "1px solid var(--border)", borderRadius: 4, cursor: "pointer", color: "var(--text-muted)", flexShrink: 0 }}
+      >
+        <Icon.Eye size={12} />
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Plain row (unattached docs)
+// ---------------------------------------------------------------------------
+
+function PlainRow({
+  doc,
+  onToggle,
+  onPreview,
+}: {
+  doc: ContextDoc;
+  onToggle: () => void;
+  onPreview: () => void;
+}) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 16px", borderBottom: "1px solid var(--border)" }}>
+      <div style={{ width: 20, height: 20, flexShrink: 0 }} />
+      <input
+        type="checkbox"
+        id={`skill-ctx-doc-${doc.id}`}
+        checked={false}
+        onChange={onToggle}
+        aria-label={`Attach ${doc.name}`}
+        style={{ flexShrink: 0 }}
+      />
+      <span style={{ flex: 1, fontSize: 13, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {doc.name}
+      </span>
+      {doc.folder && (
+        <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
+          {doc.folder}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onPreview}
+        aria-label={`Preview ${doc.name}`}
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 4, background: "none", border: "1px solid var(--border)", borderRadius: 4, cursor: "pointer", color: "var(--text-muted)", flexShrink: 0 }}
       >
         <Icon.Eye size={12} />
       </button>
@@ -145,19 +172,7 @@ function SerializesAsBlock({ links }: { links: SkillContextLink[] }) {
       <div style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
         Serializes as
       </div>
-      <pre
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-          padding: "10px 14px",
-          fontFamily: "var(--font-mono, monospace)",
-          fontSize: 12,
-          color: "var(--text-secondary)",
-          margin: 0,
-          whiteSpace: "pre-wrap",
-        }}
-      >
+      <pre style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: 6, padding: "10px 14px", fontFamily: "var(--font-mono, monospace)", fontSize: 12, color: "var(--text-secondary)", margin: 0, whiteSpace: "pre-wrap" }}>
         {text}
       </pre>
     </div>
@@ -179,9 +194,9 @@ export function ContextTab({ skill }: { skill: Skill }) {
   const detach = useDetachSkillContextDoc(skill.id);
   const reorder = useReorderSkillContext(skill.id);
 
-  const attachedIds = React.useMemo(
-    () => new Set((attachedLinks ?? []).map((l) => l.id)),
-    [attachedLinks],
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const sortedAttached = React.useMemo(
@@ -189,53 +204,63 @@ export function ContextTab({ skill }: { skill: Skill }) {
     [attachedLinks],
   );
 
-  const filteredDocs = React.useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (allDocs ?? []).filter(
-      (d) =>
-        !q ||
-        d.name.toLowerCase().includes(q) ||
-        d.folder.toLowerCase().includes(q),
-    );
-  }, [allDocs, filter]);
+  const attachedIds = React.useMemo(
+    () => new Set(sortedAttached.map((l) => l.id)),
+    [sortedAttached],
+  );
 
-  const displayDocs = React.useMemo(() => {
-    const attachedFiltered = sortedAttached
-      .map((l) => (allDocs ?? []).find((d) => d.id === l.id))
-      .filter((d): d is ContextDoc => !!d && filteredDocs.some((fd) => fd.id === d.id));
-    const unattachedFiltered = filteredDocs
+  const attachedDocs = React.useMemo(
+    () =>
+      sortedAttached
+        .map((l) => (allDocs ?? []).find((d) => d.id === l.id))
+        .filter((d): d is ContextDoc => !!d),
+    [sortedAttached, allDocs],
+  );
+
+  const unattachedDocs = React.useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return (allDocs ?? [])
       .filter((d) => !attachedIds.has(d.id))
+      .filter((d) => !q || d.name.toLowerCase().includes(q) || d.folder.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return [...attachedFiltered, ...unattachedFiltered];
-  }, [sortedAttached, allDocs, filteredDocs, attachedIds]);
+  }, [allDocs, attachedIds, filter]);
+
+  const filteredAttached = React.useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return attachedDocs;
+    return attachedDocs.filter(
+      (d) => d.name.toLowerCase().includes(q) || d.folder.toLowerCase().includes(q),
+    );
+  }, [attachedDocs, filter]);
 
   const handleToggle = (doc: ContextDoc) => {
     if (attachedIds.has(doc.id)) {
       detach.mutate(doc.id, {
-        onError: (err) => toast.error(`Failed to detach document: ${err.message}`),
+        onError: (err) => toast.error(`Failed to detach: ${err.message}`),
       });
     } else {
       attach.mutate(
         { doc_id: doc.id, order: sortedAttached.length },
-        {
-          onError: (err) => toast.error(`Failed to attach document: ${err.message}`),
-        },
+        { onError: (err) => toast.error(`Failed to attach: ${err.message}`) },
       );
     }
   };
 
-  const handleMove = (docId: string, direction: -1 | 1) => {
-    const idx = sortedAttached.findIndex((l) => l.id === docId);
-    if (idx === -1) return;
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = sortedAttached.findIndex((l) => l.id === active.id);
+    const newIndex = sortedAttached.findIndex((l) => l.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
     const next = sortedAttached.map((l) => l.id);
-    const target = idx + direction;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target]!, next[idx]!];
+    next.splice(oldIndex, 1);
+    next.splice(newIndex, 0, active.id as string);
+
     reorder.mutate(
       { doc_ids: next },
-      {
-        onError: (err) => toast.error(`Failed to reorder documents: ${err.message}`),
-      },
+      { onError: (err) => toast.error(`Failed to reorder: ${err.message}`) },
     );
   };
 
@@ -245,16 +270,7 @@ export function ContextTab({ skill }: { skill: Skill }) {
   return (
     <div>
       {/* Header */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          paddingBottom: 8,
-          borderBottom: "1px solid var(--border)",
-          marginBottom: 0,
-        }}
-      >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, paddingBottom: 8, borderBottom: "1px solid var(--border)", marginBottom: 0 }}>
         <span style={{ fontWeight: 600, fontSize: 14 }}>
           Project context {attachedCount} attached
         </span>
@@ -266,24 +282,13 @@ export function ContextTab({ skill }: { skill: Skill }) {
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter documents…"
               aria-label="Filter context documents"
-              style={{
-                paddingLeft: 26,
-                paddingRight: 8,
-                paddingTop: 6,
-                paddingBottom: 6,
-                border: "1px solid var(--border)",
-                borderRadius: 6,
-                fontSize: 12,
-                background: "var(--bg-elevated)",
-                color: "var(--text)",
-                width: 180,
-              }}
+              style={{ paddingLeft: 26, paddingRight: 8, paddingTop: 6, paddingBottom: 6, border: "1px solid var(--border)", borderRadius: 6, fontSize: 12, background: "var(--bg-elevated)", color: "var(--text)", width: 180 }}
             />
           </div>
         </div>
       </div>
 
-      {/* Subtitle (AC-18) */}
+      {/* Subtitle */}
       <div style={{ padding: "10px 0", fontSize: 13, color: "var(--text-secondary)" }}>
         Any agent using this skill inherits these documents.
       </div>
@@ -291,36 +296,37 @@ export function ContextTab({ skill }: { skill: Skill }) {
       {/* Document list */}
       {isLoading ? (
         <Skeleton height={120} />
-      ) : displayDocs.length === 0 ? (
+      ) : (filteredAttached.length === 0 && unattachedDocs.length === 0) ? (
         <div style={{ padding: "24px 0", fontSize: 13, color: "var(--text-muted)", textAlign: "center" }}>
           No context documents found. Add specs via the Project Context page.
         </div>
       ) : (
         <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
-          {displayDocs.map((doc) => {
-            const isAttached = attachedIds.has(doc.id);
-            const attachedIdx = sortedAttached.findIndex((l) => l.id === doc.id);
-            return (
-              <SkillContextRow
-                key={doc.id}
-                doc={doc}
-                isAttached={isAttached}
-                onToggle={() => handleToggle(doc)}
-                onPreview={() => setPreviewPath({ path: doc.path, name: doc.name })}
-                onMoveUp={() => handleMove(doc.id, -1)}
-                onMoveDown={() => handleMove(doc.id, 1)}
-                canMoveUp={isAttached && attachedIdx > 0}
-                canMoveDown={isAttached && attachedIdx < sortedAttached.length - 1}
-              />
-            );
-          })}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={filteredAttached.map((d) => d.id)} strategy={verticalListSortingStrategy}>
+              {filteredAttached.map((doc) => (
+                <SortableRow
+                  key={doc.id}
+                  doc={doc}
+                  onToggle={() => handleToggle(doc)}
+                  onPreview={() => setPreviewPath({ path: doc.path, name: doc.name })}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
+          {unattachedDocs.map((doc) => (
+            <PlainRow
+              key={doc.id}
+              doc={doc}
+              onToggle={() => handleToggle(doc)}
+              onPreview={() => setPreviewPath({ path: doc.path, name: doc.name })}
+            />
+          ))}
         </div>
       )}
 
-      {/* SERIALIZES AS block — dynamic, updates on attachment/reorder (AC-19) */}
       <SerializesAsBlock links={sortedAttached} />
 
-      {/* Preview modal */}
       {previewPath && (
         <ContextDocPreviewModal
           path={previewPath.path}
