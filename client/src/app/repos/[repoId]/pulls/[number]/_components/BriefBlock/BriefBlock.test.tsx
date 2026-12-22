@@ -86,7 +86,7 @@ describe("BriefBlock", () => {
     renderBlock();
 
     expect(screen.getByText(/This PR adds rate limiting/)).toBeInTheDocument();
-    expect(screen.getByText(/src\/config\.ts:11/)).toBeInTheDocument();
+    expect(screen.queryByText(/src\/config\.ts:11/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /regenerate pr brief/i })).toBeInTheDocument();
   });
 

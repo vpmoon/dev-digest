@@ -8,7 +8,6 @@ import React from "react";
 import { Icon } from "@devdigest/ui";
 import { usePrBrief, useGenerateBrief } from "../../../../../../../lib/hooks/reviews";
 import { ApiError } from "../../../../../../../lib/api";
-import type { ReviewFocusItem } from "@devdigest/shared";
 
 // ---- Styles ----
 const styles = {
@@ -79,35 +78,6 @@ const styles = {
     borderLeft: "3px solid var(--border-strong)",
     paddingLeft: 12,
     margin: 0,
-  } satisfies React.CSSProperties,
-
-  focusSection: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 6,
-  } satisfies React.CSSProperties,
-
-  focusSectionLabel: {
-    fontSize: 11,
-    fontWeight: 700,
-    letterSpacing: "0.07em",
-    textTransform: "uppercase" as const,
-    color: "var(--text-muted)",
-  } satisfies React.CSSProperties,
-
-  focusList: {
-    listStyle: "none",
-    margin: 0,
-    padding: 0,
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-  } satisfies React.CSSProperties,
-
-  focusLink: {
-    fontSize: 13,
-    color: "var(--accent, #6366f1)",
-    textDecoration: "none",
   } satisfies React.CSSProperties,
 
   missingNotice: {
@@ -229,26 +199,6 @@ export function BriefBlock({ prId, repoId: _repoId }: BriefBlockProps) {
           <>
             {/* Summary */}
             <blockquote style={styles.summary}>&ldquo;{brief.summary}&rdquo;</blockquote>
-
-            {/* Review focus links */}
-            {brief.review_focus.length > 0 && (
-              <div style={styles.focusSection}>
-                <span style={styles.focusSectionLabel}>Review Focus</span>
-                <ul style={styles.focusList}>
-                  {brief.review_focus.map((item: ReviewFocusItem, i: number) => (
-                    <li key={i}>
-                      <a
-                        href={`?tab=diff&file=${encodeURIComponent(item.file)}`}
-                        style={styles.focusLink}
-                        aria-label={`Go to ${item.file} line ${item.line}: ${item.reason}`}
-                      >
-                        {item.file}:{item.line} &mdash; {item.reason}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
             {/* Missing data notice */}
             {brief.missing && brief.missing.length > 0 && (

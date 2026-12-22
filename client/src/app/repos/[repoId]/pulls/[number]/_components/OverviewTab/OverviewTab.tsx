@@ -6,6 +6,7 @@ import { usePrIntent, usePrBrief } from "../../../../../../../lib/hooks/reviews"
 import { IntentCard, IntentEmptyState, type IntentCardData } from "../IntentCard";
 import { BlastRadiusBlock } from "../../../../../../../components/blast-radius/BlastRadiusBlock";
 import { BriefBlock } from "../BriefBlock/BriefBlock";
+import { ReviewFocusBlock } from "../ReviewFocusBlock/ReviewFocusBlock";
 import { RiskAreasBlock } from "../RiskAreasBlock/RiskAreasBlock";
 import { s } from "./styles";
 
@@ -58,6 +59,9 @@ export function OverviewTab({ prBody, prId, repoId, repoFullName, headSha }: Ove
           )}
         </div>
       </div>
+
+      {/* Review Focus block — full-width, below Intent + Blast Radius grid */}
+      {prId && <ReviewFocusBlock items={brief?.review_focus ?? []} />}
 
       {prBody && (
         <section>
