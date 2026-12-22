@@ -13,6 +13,7 @@ import React from "react";
 import { Icon } from "@devdigest/ui";
 import { useRecomputeIntent } from "../../../../../../../lib/hooks/reviews";
 import { s } from "./styles";
+import type { StrictRisk } from "@devdigest/shared";
 
 /**
  * Planned B1 shape for PrIntentRecord. Remove once B1 lands and @devdigest/shared
@@ -52,7 +53,15 @@ function ChangeTypeBadge({ changeType }: { changeType: string }) {
   );
 }
 
-export function IntentCard({ intent, prId }: { intent: IntentCardData; prId: string }) {
+export function IntentCard({
+  intent,
+  prId,
+  riskAreas,
+}: {
+  intent: IntentCardData;
+  prId: string;
+  riskAreas?: StrictRisk[];
+}) {
   const recomputeMutation = useRecomputeIntent(prId);
 
   // Confidence badge is shown only when confidence is not 'high' OR when sparse === true.
@@ -124,6 +133,21 @@ export function IntentCard({ intent, prId }: { intent: IntentCardData; prId: str
               ))}
             </ul>
           </div>
+        </div>
+      )}
+
+      {/* Risk areas from PR Brief (REQ-8) — below out-of-scope list */}
+      {riskAreas && riskAreas.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={s.scopeHeader("var(--warn, #ca8a04)")}>⚠ RISK AREAS</span>
+          <ul style={s.scopeList}>
+            {riskAreas.map((risk) => (
+              <li key={risk.title} style={s.scopeItem}>
+                <strong>{risk.title}</strong>
+                {risk.explanation ? ` — ${risk.explanation}` : ""}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

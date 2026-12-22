@@ -7,6 +7,8 @@ import blastMessages from "../../../../../../../../messages/en/blast.json";
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
   usePrIntent: () => ({ data: undefined, isLoading: false }),
   useRecomputeIntent: () => ({ mutate: vi.fn(), isPending: false }),
+  usePrBrief: () => ({ data: null, isLoading: false }),
+  useGenerateBrief: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
 }));
 
 vi.mock("../../../../../../../components/blast-radius/BlastRadiusBlock", () => ({
@@ -28,6 +30,7 @@ function renderTab(overrides: Partial<Parameters<typeof OverviewTab>[0]> = {}) {
   const props = {
     prBody: null,
     prId: "pr-1",
+    repoId: "repo-1",
     repoFullName: "acme/repo",
     headSha: "abc123",
     ...overrides,

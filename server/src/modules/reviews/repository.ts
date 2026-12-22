@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, Intent, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, Intent, PrBriefRecord, RunSummary, RunTrace } from '@devdigest/shared';
 import type { IntentMeta } from './repository/pull.repo.js';
 export type { IntentMeta } from './repository/pull.repo.js';
 
@@ -139,6 +139,16 @@ export class ReviewRepository {
 
   getIntent(prId: string): Promise<Intent | undefined> {
     return pullRepo.getIntent(this.db, prId);
+  }
+
+  // ---- pr_brief -----------------------------------------------------------
+
+  upsertBrief(prId: string, record: PrBriefRecord): Promise<void> {
+    return pullRepo.upsertBrief(this.db, prId, record);
+  }
+
+  getBrief(prId: string): Promise<PrBriefRecord | undefined> {
+    return pullRepo.getBrief(this.db, prId);
   }
 
   // ---- observability: agent_runs + run_traces ----------------------------

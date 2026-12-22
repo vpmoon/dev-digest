@@ -194,6 +194,37 @@ export function useRecomputeIntent(prId: string) {
   });
 }
 
+// ---- PR Brief: query + generate mutation ----
+
+/** Latest generated brief for a PR. Returns null when no brief exists yet (404). */
+export function usePrBrief(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["pr-brief", prId],
+    queryFn: async () => {
+      try {
+        return await api.get<import("@devdigest/shared").PrBriefRecord>(`/pulls/${prId}/brief`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }
+    },
+    enabled: !!prId,
+  });
+}
+
+/** Generate (or regenerate) the PR brief via POST /pulls/:id/brief.
+ *  On success, writes the returned record directly into the cache so no refetch is needed. */
+export function useGenerateBrief(prId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api.post<import("@devdigest/shared").PrBriefRecord>(`/pulls/${prId}/brief`),
+    onSuccess: (data) => {
+      qc.setQueryData(["pr-brief", prId], data);
+    },
+  });
+}
+
 // ---- Smart Diff grouping data for a PR ----
 /** Smart-diff group data for a PR — groups files by functional role.
  *  Shares TanStack Query cache with the smart-diff route; re-fetches only once. */

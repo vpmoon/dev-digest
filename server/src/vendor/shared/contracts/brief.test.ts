@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { Intent, IntentConfidence, PrIntentRecord, SmartDiffRole } from '../index.js';
+import {
+  Intent,
+  IntentConfidence,
+  PrIntentRecord,
+  SmartDiffRole,
+  RawRisk,
+  RawReviewFocusItem,
+  PrBriefLlmOutput,
+  StrictRisk,
+  ReviewFocusItem,
+  PrBriefRecord,
+} from '../index.js';
 
 describe('Intent schema', () => {
   it('parses with summary and all new optional fields (REQ-4)', () => {
@@ -130,5 +141,180 @@ describe('SmartDiffRole enum (REQ-1)', () => {
 
   it('rejects unknown role', () => {
     expect(SmartDiffRole.safeParse('unknown').success).toBe(false);
+  });
+});
+
+// ---- PR Brief LLM schemas (S1 / REQ-4) ----
+
+describe('RawRisk — lenient schema', () => {
+  it('accepts RawRisk with file_refs present', () => {
+    const result = RawRisk.parse({
+      kind: 'security',
+      title: 'Hardcoded secret',
+      explanation: 'Live key committed.',
+      severity: 'high',
+      file_refs: ['src/config.ts'],
+    });
+    expect(result.file_refs).toEqual(['src/config.ts']);
+  });
+
+  it('accepts RawRisk with empty file_refs array (lenient)', () => {
+    const result = RawRisk.parse({
+      kind: 'security',
+      title: 'Hardcoded secret',
+      explanation: 'Live key committed.',
+      severity: 'high',
+      file_refs: [],
+    });
+    expect(result.file_refs).toEqual([]);
+  });
+
+  it('accepts RawRisk without file_refs (lenient)', () => {
+    const result = RawRisk.parse({
+      kind: 'security',
+      title: 'Hardcoded secret',
+      explanation: 'Live key committed.',
+      severity: 'high',
+    });
+    expect(result.file_refs).toBeUndefined();
+  });
+});
+
+describe('RawReviewFocusItem — lenient schema', () => {
+  it('accepts item with file and line', () => {
+    const result = RawReviewFocusItem.parse({
+      file: 'src/auth.ts',
+      line: 42,
+      reason: 'Missing token validation',
+    });
+    expect(result.file).toBe('src/auth.ts');
+    expect(result.line).toBe(42);
+  });
+
+  it('accepts item without file (lenient)', () => {
+    const result = RawReviewFocusItem.parse({
+      reason: 'Review this carefully',
+    });
+    expect(result.file).toBeUndefined();
+    expect(result.line).toBeUndefined();
+  });
+
+  it('accepts item without line (lenient)', () => {
+    const result = RawReviewFocusItem.parse({
+      file: 'src/auth.ts',
+      reason: 'Review this carefully',
+    });
+    expect(result.file).toBe('src/auth.ts');
+    expect(result.line).toBeUndefined();
+  });
+});
+
+describe('StrictRisk — strict schema', () => {
+  it('accepts StrictRisk with non-empty file_refs', () => {
+    const result = StrictRisk.parse({
+      kind: 'security',
+      title: 'Hardcoded secret',
+      explanation: 'Live key committed.',
+      severity: 'high',
+      file_refs: ['src/config.ts'],
+    });
+    expect(result.file_refs).toHaveLength(1);
+  });
+
+  it('rejects StrictRisk with empty file_refs', () => {
+    expect(() =>
+      StrictRisk.parse({
+        kind: 'security',
+        title: 'Hardcoded secret',
+        explanation: 'Live key committed.',
+        severity: 'high',
+        file_refs: [],
+      }),
+    ).toThrow();
+  });
+});
+
+describe('ReviewFocusItem — strict schema', () => {
+  it('accepts item with file and line', () => {
+    const result = ReviewFocusItem.parse({
+      file: 'src/auth.ts',
+      line: 42,
+      reason: 'Missing token validation',
+    });
+    expect(result.file).toBe('src/auth.ts');
+    expect(result.line).toBe(42);
+  });
+
+  it('rejects item without file', () => {
+    expect(() =>
+      ReviewFocusItem.parse({
+        line: 42,
+        reason: 'Missing token validation',
+      }),
+    ).toThrow();
+  });
+});
+
+describe('PrBriefLlmOutput — lenient schema', () => {
+  it('parses valid LLM output', () => {
+    const result = PrBriefLlmOutput.parse({
+      summary: 'This PR adds rate limiting.',
+      risk_areas: [
+        { kind: 'security', title: 'Secret', explanation: 'x', severity: 'high' },
+      ],
+      review_focus: [
+        { reason: 'Look here' },
+      ],
+    });
+    expect(result.summary).toBe('This PR adds rate limiting.');
+    expect(result.risk_areas).toHaveLength(1);
+    expect(result.review_focus).toHaveLength(1);
+  });
+});
+
+describe('PrBriefRecord — strict persisted record', () => {
+  it('parses a full record', () => {
+    const result = PrBriefRecord.parse({
+      pr_id: 'pr-123',
+      summary: 'This PR adds rate limiting.',
+      risk_areas: [
+        { kind: 'security', title: 'Secret', explanation: 'x', severity: 'high', file_refs: ['src/config.ts'] },
+      ],
+      review_focus: [
+        { file: 'src/auth.ts', line: 42, reason: 'Missing token validation' },
+      ],
+      model: 'gpt-4o',
+      created_at: '2026-01-01T00:00:00.000Z',
+    });
+    expect(result.pr_id).toBe('pr-123');
+    expect(result.missing).toBeUndefined();
+  });
+
+  it('parses record with missing array (REQ-5)', () => {
+    const result = PrBriefRecord.parse({
+      pr_id: 'pr-123',
+      summary: 'This PR adds rate limiting.',
+      risk_areas: [],
+      review_focus: [],
+      model: 'gpt-4o',
+      created_at: '2026-01-01T00:00:00.000Z',
+      missing: ['intent'],
+    });
+    expect(result.missing).toEqual(['intent']);
+  });
+
+  it('uses StrictRisk — requires non-empty file_refs (red-flag check)', () => {
+    expect(() =>
+      PrBriefRecord.parse({
+        pr_id: 'pr-123',
+        summary: 'x',
+        risk_areas: [
+          { kind: 'security', title: 'Secret', explanation: 'x', severity: 'high', file_refs: [] },
+        ],
+        review_focus: [],
+        model: 'gpt-4o',
+        created_at: '2026-01-01T00:00:00.000Z',
+      }),
+    ).toThrow();
   });
 });
