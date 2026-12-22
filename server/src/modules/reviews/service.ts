@@ -321,6 +321,7 @@ export class ReviewService {
     // 8. Call BriefExtractor
     const extractor = new BriefExtractor();
     const extractResult = await extractor.extract({
+      workspaceId,
       pull: {
         id: pull.id,
         title: pull.title,

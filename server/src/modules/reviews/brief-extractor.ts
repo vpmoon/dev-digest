@@ -43,6 +43,7 @@ export interface RiskCandidate {
 }
 
 export interface BriefExtractorInput {
+  workspaceId: string;
   pull: {
     id: string;
     title: string;
@@ -226,7 +227,7 @@ export class BriefExtractor {
       for (const doc of input.contextDocs) {
         try {
           // Resolve the absolute path using the projectContextRepo helper
-          const cloneRoot = await projectContextRepo.resolveCloneRoot(input.pull.id);
+          const cloneRoot = await projectContextRepo.resolveCloneRoot(input.workspaceId);
           const { join } = await import('node:path');
           const absPath = join(cloneRoot, doc.path);
           const content = await readFile(absPath, 'utf8');

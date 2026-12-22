@@ -18,7 +18,7 @@ Add a "PR Brief" block to the Overview tab that generates a short, structured br
 - REQ-6: Project Context documents attached to the workspace (from DB, not filesystem) are fetched and included as a "Specs" section in the prompt, truncated to 4000 chars combined.
 - REQ-7: The PR Brief block renders at all times on the Overview tab; when no brief exists the empty state shows a "Generate Brief" button and "not generated yet" label.
 - REQ-8: `risk_areas` render inside the IntentCard below the out-of-scope list when intent data is present; when intent is absent they render as a standalone fallback block.
-- REQ-9: `review_focus` items render as links with link text `file:line — reason` (e.g. `src/config.ts:12 — live Stripe key committed in plaintext`) that navigate to `?tab=diff&file=<path>`; the DiffTab scrolls to the matching file row on `?file=<path>`.
+- REQ-9: `review_focus` renders as a standalone full-width `ReviewFocusBlock` below the Intent + Blast Radius row. Header: "REVIEW FOCUS — READ THESE FIRST" with item count badge. Each item is a link with text `file:line — reason` navigating to `?tab=diff&file=<path>`. Block is not rendered when `review_focus` is empty. DiffTab scrolls to the matching file row on `?file=<path>`.
 - REQ-10: Regeneration keeps the existing brief visible during the pending request; replaces it only on success.
 - REQ-11: `POST /pulls/:id/brief` is rate-limited to 10 req/min per route; protected by workspace-scoped `getContext`; `INJECTION_GUARD` is appended to the system prompt.
 
@@ -165,7 +165,7 @@ Re-export from `server/src/vendor/shared/index.ts`:
 - **Requirement:** REQ-7, REQ-8, REQ-9, REQ-10
 - **Depends on:** S6
 - **File(s):** `client/src/app/repos/[repoId]/pulls/[number]/_components/BriefBlock/BriefBlock.tsx` (new), `BriefBlock.test.tsx` (new)
-- **Change:** New `BriefBlock` component. Props: `prId: string; repoId: string; intent: IntentCardData | null`. Calls `usePrBrief(prId)` on mount (GET). States: (1) loading — renders nothing or skeleton; (2) no brief (`data === null`) — renders "PR BRIEF" header, "Generate Brief" button, "not generated yet" label (associated via `aria-describedby`); (3) has brief — renders "PR BRIEF" header, `summary` string, `review_focus` list as `<a>` links to `?tab=diff&file=<path>` with link text `file:line — reason` (e.g. `src/config.ts:12 — live Stripe key committed in plaintext`) and descriptive `aria-label`, refresh icon button; (4) `missing[]` non-empty — renders notice naming absent sources. Spinner replaces button (or overlays) while mutation pending. `aria-live="polite"` on status region. Calls `useGenerateBrief` mutation. `risk_areas` are NOT rendered here — they are passed to `IntentCard` via a prop or rendered via `RiskAreasBlock`.
+- **Change:** New `BriefBlock` component. Props: `prId: string; repoId: string; intent: IntentCardData | null`. Calls `usePrBrief(prId)` on mount (GET). States: (1) loading — renders nothing or skeleton; (2) no brief (`data === null`) — renders "PR BRIEF" header, "Generate Brief" button, "not generated yet" label (associated via `aria-describedby`); (3) has brief — renders "PR BRIEF" header, `summary` string, refresh icon button; (4) `missing[]` non-empty — renders notice naming absent sources. Spinner replaces button (or overlays) while mutation pending. `aria-live="polite"` on status region. Calls `useGenerateBrief` mutation. `risk_areas` are passed to `IntentCard`/`RiskAreasBlock`. `review_focus` is NOT rendered here — it goes to `ReviewFocusBlock` (S8b).
 - **Skills:** `react-best-practices`, `react-code-structure`, `react-testing-library`, `typescript-expert`
 - **Tests:** `BriefBlock.test.tsx` — RTL tests for: (a) no brief: header + button + "not generated yet" label; (b) click "Generate Brief": spinner visible, button absent; (c) successful POST: summary + focus list visible, refresh button present; (d) POST error: error message + button re-enabled; (e) `missing: ['intent']`: notice text visible; (f) during pending: button is `disabled`; (g) render with existing brief + simulate refresh: old content visible during pending, new content on success.
 - **Acceptance:** all RTL tests pass AND `pnpm -C client typecheck` is clean.
@@ -185,11 +185,23 @@ Re-export from `server/src/vendor/shared/index.ts`:
 
 ---
 
+### S8b — Build `ReviewFocusBlock` component
+- **Requirement:** REQ-9
+- **Depends on:** S6
+- **File(s):** `client/src/app/repos/[repoId]/pulls/[number]/_components/ReviewFocusBlock/ReviewFocusBlock.tsx` (new), `ReviewFocusBlock.test.tsx` (new)
+- **Change:** New `ReviewFocusBlock` component. Props: `items: ReviewFocusItem[]`. Renders a full-width card with header "REVIEW FOCUS — READ THESE FIRST" and a count badge (`items.length`). Each item renders as an `<a>` link with text `file:line — reason` navigating to `?tab=diff&file=<path>`. Returns `null` when `items` is empty.
+- **Skills:** `react-best-practices`, `react-testing-library`
+- **Tests:** RTL — render with 2 items: assert header, badge shows "2", both links visible with correct href. Render with empty array: assert null (block absent).
+- **Acceptance:** tests pass AND `pnpm -C client typecheck` is clean.
+- **Red-flag check:** `ReviewFocusBlock` must NOT trigger navigation itself — it renders `<a>` links only; routing is handled by the browser/Next.js link.
+
+---
+
 ### S9 — Mount `BriefBlock` in `OverviewTab`; wire `usePrBrief` on mount
 - **Requirement:** REQ-7, REQ-8, REQ-9
 - **Depends on:** S7, S8
 - **File(s):** `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/OverviewTab.tsx`
-- **Change:** Import and render `BriefBlock` above the two-column grid. Pass `prId`, `repoId`, `intent` (from `usePrIntent`). Pass `brief?.risk_areas` down to `IntentCard` (when intent present) or render `RiskAreasBlock` (when intent absent). The existing `IntentCard` / `IntentEmptyState` / `BlastRadiusBlock` layout is otherwise unchanged.
+- **Change:** Import and render `BriefBlock` above the two-column grid. Pass `prId`, `repoId`, `intent` (from `usePrIntent`). Pass `brief?.risk_areas` down to `IntentCard` (when intent present) or render `RiskAreasBlock` (when intent absent). Render `ReviewFocusBlock` as a full-width block below the two-column grid, passing `brief?.review_focus ?? []`. The existing `IntentCard` / `IntentEmptyState` / `BlastRadiusBlock` layout is otherwise unchanged.
 - **Skills:** `react-best-practices`, `next-best-practices`
 - **Tests:** `OverviewTab.test.tsx` — mock GET `/pulls/:id/brief` 200 with intent present: assert `IntentCard` rendered and risk areas inside it; mock GET 404: assert "Generate Brief" button visible; mock GET `/pulls/:id/brief` 200 with blast absent: assert notice shows "Blast radius" (AC-3a).
 - **Acceptance:** OverviewTab tests pass AND `pnpm -C client typecheck` is clean.

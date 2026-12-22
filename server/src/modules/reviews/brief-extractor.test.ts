@@ -29,6 +29,7 @@ function makeContainer(llmFixture: unknown): BriefExtractorInput['container'] {
 }
 
 const BASE_INPUT: Omit<BriefExtractorInput, 'container'> = {
+  workspaceId: 'ws-test-123',
   pull: {
     id: 'pr-test-123',
     title: 'Add rate limiting',
