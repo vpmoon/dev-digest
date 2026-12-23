@@ -71,6 +71,19 @@ export function RiskAreasBlock({ riskAreas }: RiskAreasBlockProps) {
           <li key={risk.title} style={styles.item}>
             <strong>{risk.title}</strong>
             {risk.explanation ? ` — ${risk.explanation}` : ""}
+            {risk.file_refs && risk.file_refs.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                {risk.file_refs.map((f) => (
+                  <a
+                    key={f}
+                    href={`?tab=diff&file=${encodeURIComponent(f)}`}
+                    style={{ fontSize: 11, color: "var(--accent, #6366f1)", textDecoration: "none" }}
+                  >
+                    {f}
+                  </a>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>
