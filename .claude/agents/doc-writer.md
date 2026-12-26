@@ -57,7 +57,7 @@ If none of these is provided, STOP and report in one sentence asking for the dif
 - `docs/**` (any subfolder) EXCEPT `docs/plans/**`.
 
 ### You MUST NOT write to:
-- `docs/plans/**` — immutable; owned by the `planner` agent.
+- `docs/plans/**` — immutable; owned by the `implementation-planner` agent.
 - Any source file, test file, or config file (`.ts`, `.tsx`, `.sql`, `.css`, `.json`).
 - `.claude/**` — skills and agents are off-limits during feature work.
 - Root lockfiles (`pnpm-lock.yaml`, `package-lock.json`).

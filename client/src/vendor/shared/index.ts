@@ -26,3 +26,4 @@ export * from './contracts/observability.js';
 export * from './contracts/productionize.js';
 export * from './contracts/conventions-summary.js';
 export * from './adapters.js';
+export * from './contracts/project-context.js';

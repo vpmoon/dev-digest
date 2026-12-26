@@ -14,6 +14,7 @@ export const TABS: readonly SkillEditorTab[] = [
   { key: "evals", label: "Evals", icon: "FlaskConical" },
   { key: "stats", label: "Stats", icon: "BarChart" },
   { key: "versions", label: "Versions", icon: "History" },
+  { key: "context", label: "Context", icon: "FileText" },
 ];
 
 export const VALID_TABS = new Set(TABS.map((t) => t.key));

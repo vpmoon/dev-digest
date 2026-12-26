@@ -30,6 +30,10 @@ import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { AgentContextRepository } from '../modules/project-context/agent-context.repo.js';
+import { SkillContextRepository } from '../modules/project-context/skill-context.repo.js';
+import { ProjectContextService } from '../modules/project-context/service.js';
+import { ProjectContextRepository } from '../modules/project-context/repository.js';
 
 /**
  * DI container. One per app instance. Holds config, db, the JobRunner,
@@ -78,6 +82,10 @@ export class Container {
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
+  private _projectContextRepo?: ProjectContextRepository;
+  private _agentContextRepo?: AgentContextRepository;
+  private _skillContextRepo?: SkillContextRepository;
+  private _contextService?: ProjectContextService;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -106,6 +114,22 @@ export class Container {
 
   get skillsRepo(): SkillsRepository {
     return (this._skillsRepo ??= new SkillsRepository(this.db));
+  }
+
+  get projectContextRepo(): ProjectContextRepository {
+    return (this._projectContextRepo ??= new ProjectContextRepository(this.db, this.config.cloneDir));
+  }
+
+  get agentContextRepo(): AgentContextRepository {
+    return (this._agentContextRepo ??= new AgentContextRepository(this.db));
+  }
+
+  get skillContextRepo(): SkillContextRepository {
+    return (this._skillContextRepo ??= new SkillContextRepository(this.db));
+  }
+
+  get contextService(): ProjectContextService {
+    return (this._contextService ??= new ProjectContextService());
   }
 
   get codeIndex(): CodeIndex {

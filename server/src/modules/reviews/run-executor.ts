@@ -12,6 +12,7 @@ import { IntentExtractor } from './intent-extractor.js';
 import { buildExtractorInput } from './intent-input.js';
 import { applyScopeFilter } from './scope-filter.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
+import { collectContextDocs } from '../project-context/collect-context-docs.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -245,7 +246,44 @@ export class ReviewRunExecutor {
       // Linked, ENABLED skills for this agent (ordered by agent_skills.order).
       // A linked-but-globally-disabled skill is dropped here, so the prompt
       // and the trace reflect the toggle immediately — no block, no tokens.
-      const skillsBodies = await this.buildSkillsBlocks(workspaceId, agent.id, runLog);
+      const linkedEnabledSkills = await this.container.skillsRepo.linkedEnabledForAgent(
+        workspaceId,
+        agent.id,
+      );
+      const skillsBodies = linkedEnabledSkills.length > 0
+        ? (() => {
+            const blocks = linkedEnabledSkills.map((s) => `### ${s.name}\n\n${s.body}`);
+            runLog.info(`skills: ${linkedEnabledSkills.length} enabled skill block(s) attached`);
+            return blocks;
+          })()
+        : [];
+
+      // ---- Project context docs injection (REQ-14, REQ-15) ------------------
+      // Collect direct agent attachments + skill-inherited attachments (deduplicated).
+      // Requires the repo clone root to read files from disk.
+      const cloneRoot = repo.clonePath ?? this.container.config.cloneDir;
+      const linkedSkillIds = linkedEnabledSkills.map((s) => s.id);
+      let contextPaths: string[] = [];
+      let contextContents: string[] = [];
+      try {
+        const ctxResult = await collectContextDocs(
+          agent.id,
+          cloneRoot,
+          this.container.agentContextRepo,
+          this.container.skillContextRepo,
+          this.container.contextService,
+          linkedSkillIds,
+          runLog,
+        );
+        contextPaths = ctxResult.paths;
+        contextContents = ctxResult.contents;
+        if (contextPaths.length > 0) {
+          runLog.info(`context: ${contextPaths.length} spec doc(s) attached`);
+        }
+      } catch (err) {
+        // Context collection failure must NOT block the review.
+        runLog.info(`context: collection failed — ${(err as Error).message}`);
+      }
 
       const task = taskLine(pull) + rankNote;
 
@@ -269,6 +307,9 @@ export class ReviewRunExecutor {
         // Skill bodies — one block per enabled, linked skill in order. When the
         // agent has no enabled skills the section is omitted entirely.
         ...(skillsBodies.length > 0 ? { skills: skillsBodies } : {}),
+        // Project context specs — untrusted blocks injected under ## Project context.
+        // assemblePrompt wraps each via wrapUntrusted('spec-N', content).
+        ...(contextContents.length > 0 ? { specs: contextContents } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -358,7 +399,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        // REQ-15: only paths that were SUCCESSFULLY read and injected (not attempted).
+        specs_read: contextPaths,
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -442,33 +484,6 @@ export class ReviewRunExecutor {
     }
     runLog.info(`callers digest: ${rows.length} caller signature(s) attached`);
     return out.join('\n');
-  }
-
-  /**
-   * Build one prompt block per enabled, ordered skill linked to the agent.
-   * Each block is `### <skill name>\n\n<body>` — `assemblePrompt` joins them
-   * under the `## Skills / rules` user-message section. When no enabled skills
-   * are linked, returns `[]` so the section is omitted (identical to the
-   * pre-skills prompt shape — no stray blank heading).
-   */
-  private async buildSkillsBlocks(
-    workspaceId: string,
-    agentId: string,
-    runLog: RunLogger,
-  ): Promise<string[]> {
-    try {
-      const skills = await this.container.skillsRepo.linkedEnabledForAgent(
-        workspaceId,
-        agentId,
-      );
-      if (skills.length === 0) return [];
-      const blocks = skills.map((s) => `### ${s.name}\n\n${s.body}`);
-      runLog.info(`skills: ${skills.length} enabled skill block(s) attached`);
-      return blocks;
-    } catch (err) {
-      runLog.info(`skills: lookup failed — ${(err as Error).message}`);
-      return [];
-    }
   }
 
   /**
