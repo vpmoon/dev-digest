@@ -1,5 +1,5 @@
 import type { Container } from '../../platform/container.js';
-import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/shared';
+import type { FindingActionKind, PrBriefRecord, RunEventKind, RunTrace } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import { ReviewRepository } from './repository.js';
@@ -7,6 +7,10 @@ import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
 import { reviewToDto } from './helpers.js';
+import { BriefExtractor, type FocusCandidate, type RiskCandidate } from './brief-extractor.js';
+import { classifyFile } from './smart-diff/classifier.js';
+import { BlastService } from '../blast/service.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
 
 // Re-export DTO types + converters for backward-compatible imports from
 // './service.js' (these previously lived here; logic now in ./helpers.ts).
@@ -203,5 +207,146 @@ export class ReviewService {
 
   async getPrCommits(prId: string) {
     return this.repo.getPrCommits(prId);
+  }
+
+  // ===========================================================================
+  // PR Brief
+  // ===========================================================================
+
+  async getBrief(prId: string): Promise<PrBriefRecord | undefined> {
+    return this.repo.getBrief(prId);
+  }
+
+  /**
+   * Generate (or regenerate) a PR brief via LLM. Upserts and returns the record.
+   * Throws AppError('extraction_failed', ..., 503) if the LLM extraction fails.
+   */
+  async generateBrief(
+    workspaceId: string,
+    prId: string,
+    log: Logger | undefined,
+  ): Promise<PrBriefRecord> {
+    // 1. Load pull (workspace-scoped)
+    const pull = await this.repo.getPull(workspaceId, prId);
+    if (!pull) throw new NotFoundError('Pull request not found');
+
+    // 2. Load PR files and intent (nullable)
+    const prFiles = await this.repo.getPrFiles(prId);
+    const intent = await this.repo.getIntent(prId);
+
+    // 3. Try to load blast radius (nullable — degrades gracefully)
+    let blastRadius: import('@devdigest/shared').BlastRadius | null = null;
+    try {
+      const blastSvc = new BlastService(this.container);
+      blastRadius = await blastSvc.getBlastRadius(prId, workspaceId);
+    } catch {
+      // Blast radius not available — skip (not fatal)
+      log?.info?.('brief: blast radius unavailable, continuing without it');
+    }
+
+    // 4. Compute focusCandidates — ranked by SmartDiff role (core first) → blast callers → lines changed
+    const ROLE_PRIORITY: Record<string, number> = { core: 0, wiring: 1, tests: 2, docs: 3, boilerplate: 4 };
+    const focusCandidates: FocusCandidate[] = prFiles
+      .map((f) => {
+        const role = classifyFile(f.path);
+        const priority = ROLE_PRIORITY[role] ?? 99;
+        // Derive line from first @@ hunk header
+        const lineMatch = f.patch?.match(/@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        const line = lineMatch ? parseInt(lineMatch[1]!, 10) : 1;
+        return {
+          file: f.path,
+          line,
+          source: 'smart_diff_core' as const,
+          priority,
+          linesChanged: (f.additions ?? 0) + (f.deletions ?? 0),
+        };
+      })
+      .sort((a, b) => a.priority - b.priority || b.linesChanged - a.linesChanged)
+      .map(({ file, line, source }): FocusCandidate => ({ file, line, source }));
+
+    // Add blast caller paths as focus candidates
+    if (blastRadius) {
+      for (const downstream of blastRadius.downstream) {
+        for (const caller of downstream.callers) {
+          if (!focusCandidates.some((c) => c.file === caller.file)) {
+            focusCandidates.push({ file: caller.file, line: caller.line, source: 'blast_caller' });
+          }
+        }
+      }
+    }
+
+    // 5. Compute riskCandidates from blast downstream, out-of-scope paths, and new deps
+    const riskCandidates: RiskCandidate[] = [];
+
+    // High blast-radius items
+    if (blastRadius && blastRadius.downstream.length > 0) {
+      const highImpactFiles = blastRadius.downstream
+        .flatMap((d) => d.callers.map((c) => c.file))
+        .filter((f, i, arr) => arr.indexOf(f) === i)
+        .slice(0, 5);
+      if (highImpactFiles.length > 0) {
+        riskCandidates.push({
+          kind: 'blast_radius',
+          title: 'High blast-radius changes',
+          file_refs: highImpactFiles,
+        });
+      }
+    }
+
+    // Out-of-scope files (from intent)
+    if (intent?.out_of_scope_paths && intent.out_of_scope_paths.length > 0) {
+      const outOfScopeFiles = prFiles
+        .filter((f) => intent.out_of_scope_paths!.some((p) => f.path.includes(p.replace('**', '').replace('*', ''))))
+        .map((f) => f.path);
+      if (outOfScopeFiles.length > 0) {
+        riskCandidates.push({
+          kind: 'out_of_scope',
+          title: 'Files outside declared scope',
+          file_refs: outOfScopeFiles,
+        });
+      }
+    }
+
+    // 6. Load context docs
+    let contextDocs: import('@devdigest/shared').ContextDoc[] = [];
+    try {
+      contextDocs = await this.container.projectContextRepo.listDocs(workspaceId);
+    } catch {
+      // Context docs unavailable — skip
+    }
+
+    // 7. Resolve feature model
+    const featureModel = await resolveFeatureModel(this.container, workspaceId, 'risk_brief');
+
+    // 8. Call BriefExtractor
+    const extractor = new BriefExtractor();
+    const extractResult = await extractor.extract({
+      workspaceId,
+      pull: {
+        id: pull.id,
+        title: pull.title,
+        body: pull.body,
+        additions: pull.additions,
+        deletions: pull.deletions,
+        filesCount: pull.filesCount,
+      },
+      prFiles,
+      intent: intent ?? null,
+      blastRadius,
+      focusCandidates,
+      riskCandidates,
+      contextDocs,
+      model: featureModel.model,
+      provider: featureModel.provider,
+      container: this.container,
+    });
+
+    if (!extractResult.record) {
+      throw new AppError('extraction_failed', 'PR Brief extraction failed', 503);
+    }
+
+    // 9. Persist and return
+    await this.repo.upsertBrief(prId, extractResult.record);
+    return extractResult.record;
   }
 }

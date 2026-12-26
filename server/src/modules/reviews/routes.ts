@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { RunRequest, PrIntentRecord, ApiErrorBody, SmartDiffResponse } from '@devdigest/shared';
+import { RunRequest, PrIntentRecord, ApiErrorBody, SmartDiffResponse, PrBriefRecord } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -296,6 +296,68 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
       }));
 
       return buildSmartDiff(mappedFiles, latestFindings);
+    },
+  );
+
+  // ---- GET /pulls/:id/brief (REQ-1) ----------------------------------------
+  // Returns the latest PrBriefRecord or 404.
+  app.get(
+    '/pulls/:id/brief',
+    {
+      schema: {
+        params: IdParams,
+        response: {
+          200: PrBriefRecord,
+          404: ApiErrorBody,
+        },
+      },
+    },
+    async (req) => {
+      await getContext(container, req);
+      const brief = await service.getBrief(req.params.id);
+      if (!brief) throw new NotFoundError('No brief generated for this PR yet');
+      return brief;
+    },
+  );
+
+  // ---- POST /pulls/:id/brief (REQ-2, REQ-11) --------------------------------
+  // Generates (or regenerates) the brief via LLM. Rate-limited 10/min.
+  app.post(
+    '/pulls/:id/brief',
+    {
+      schema: {
+        params: IdParams,
+        response: {
+          200: PrBriefRecord,
+          404: ApiErrorBody,
+          503: ApiErrorBody,
+        },
+      },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (req, reply) => {
+      const { workspaceId } = await getContext(container, req);
+
+      // Verify the PR exists (workspace-scoped guard)
+      const pull = await service.getPull(workspaceId, req.params.id);
+      if (!pull) throw new NotFoundError('Pull request not found');
+
+      try {
+        const record = await service.generateBrief(workspaceId, req.params.id, req.log);
+        return record;
+      } catch (err) {
+        const appErr = err as { code?: string; statusCode?: number; message?: string };
+        if (appErr.code === 'extraction_failed') {
+          reply.status(503);
+          return {
+            error: {
+              code: 'extraction_failed',
+              message: appErr.message ?? 'PR Brief extraction failed',
+            },
+          };
+        }
+        throw err;
+      }
     },
   );
 }

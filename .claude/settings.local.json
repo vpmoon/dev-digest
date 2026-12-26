@@ -36,7 +36,8 @@
       "Bash(pnpm *)",
       "WebFetch(domain:theroadtoenterprise.com)",
       "Bash(npm info *)",
-      "Skill(drizzle-orm-patterns)"
+      "Skill(drizzle-orm-patterns)",
+      "Bash(docker exec devdigest-postgres *)"
     ]
   }
 }

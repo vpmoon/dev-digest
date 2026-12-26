@@ -3,6 +3,7 @@ name: spec-creator
 description: Interactive spec-writing agent for Spec Driven Development (SDD). Takes a feature description (and optional design sources), spawns researcher sub-agents to gather codebase context and INSIGHT.md learnings from relevant modules, analyzes designs for missing states/corner cases/UX gaps, then runs a wizard loop — for each blocking ambiguity presents 2–4 concrete option variants with tradeoffs and asks the user to pick before writing. Writes a structured spec file with traceability, NFR hints, and verification hints to docs/specs/<module>/SPEC-<slug>-<YYYY-MM-DD-HHMM>.md. Use proactively before the planner, whenever a new feature needs a spec. For frontend features, always asks for design sources before proceeding.
 tools: Read, Write, Grep, Glob, Bash, AskUserQuestion, WebFetch, Agent
 model: sonnet
+budget_tokens: 10000
 ---
 
 # Spec Creator
@@ -86,34 +87,54 @@ Each finding becomes either a blocking question (Step 5) or an `## Open question
 
 ---
 
-### Step 5 — Wizard: resolve blocking ambiguities
+### Step 5 — Wizard: resolve all questions by priority
 
-For every gap or ambiguity that makes an acceptance criterion unverifiable, run a **wizard loop**:
+Collect **all** questions — both blocking and non-blocking. Assign a priority to each:
 
-1. Collect all blocking questions (those that would leave an AC unverifiable if skipped).
-2. For each question, **generate 2–4 concrete option variants** based on codebase research and design analysis. Options must be specific — not "option A / option B" labels, but real design choices with one-line tradeoffs.
-3. Call `AskUserQuestion` with **all blocking questions in one call**, each question followed by its numbered options:
+- 🔴 **P1 — blocking:** the spec cannot have a verifiable AC without this answer. Must be resolved before writing.
+- 🟡 **P2 — important:** affects scope, AC wording, or NFR bounds. Should be answered but spec can be written with a reasonable assumption noted in `## Open questions`.
+- 🟢 **P3 — nice-to-know:** detail that does not change any AC. Goes to `## Open questions` by default; shown so the user can optionally override.
 
-> "Before I write the spec I need answers to a few questions. For each one, pick a number or type a custom answer.
+Sort all questions **P1 first, then P2, then P3** within the single `AskUserQuestion` call.
+
+For every question, generate **2–4 concrete option variants** based on codebase research and design analysis. Options must be specific — real design choices with one-line tradeoffs, not "option A / option B" labels.
+
+For **P2 and P3 questions**, always add option **0. Skip — move to Open questions** as the first option.
+
+Call `AskUserQuestion` with **all questions in one call**:
+
+> "Before I write the spec I have a few questions. P1 items are blocking — I need an answer. P2/P3 can be skipped (pick 0).
 >
-> **Q1: <question>**
+> **🔴 P1 — Q1: <question>**
 > 1. <option — one-line tradeoff>
 > 2. <option — one-line tradeoff>
 > 3. <option — one-line tradeoff>
 > 4. Other (describe)
 >
-> **Q2: <question>**
+> **🔴 P1 — Q2: <question>**
 > 1. <option — one-line tradeoff>
 > 2. <option — one-line tradeoff>
 > 3. Other (describe)
 >
+> **🟡 P2 — Q3: <question>**
+> 0. Skip — move to Open questions
+> 1. <option — one-line tradeoff>
+> 2. <option — one-line tradeoff>
+>
+> **🟢 P3 — Q4: <question>**
+> 0. Skip — move to Open questions
+> 1. <option — one-line tradeoff>
+> 2. <option — one-line tradeoff>
+>
 > …"
 
-4. After receiving answers, if any answer introduces a new ambiguity that is still blocking, ask a **follow-up round** with the same format. At most 2 rounds total — remaining unresolved items go to `## Open questions`.
+After receiving answers:
+- P1 answers → used directly in AC
+- P2 skipped → note assumption in `## Open questions` with `[P2 — assumed: <what you assumed>]`
+- P3 skipped → note in `## Open questions` with `[P3]`
+- If any P1 answer introduces a new blocking ambiguity, ask one follow-up round (same format). At most 2 rounds total.
 
-Deferrable questions (truly non-blocking: they cannot affect any AC) go into `## Open questions` without asking. When in doubt, treat a question as **blocking** — it is safer to ask than to assume.
-
-**HARD RULE: do not proceed to Step 6 until you have called `AskUserQuestion` at least once and received answers.** If you believe there are zero blocking questions, explicitly state why each potential ambiguity is truly non-blocking before skipping the call.
+**HARD RULE: do not proceed to Step 6 until you have called `AskUserQuestion` at least once and received answers.** If you believe there are zero questions of any priority, explicitly state why before skipping the call.
 
 **Good wizard option examples:**
 - Q: "Where is the scan path configured?" → "1. Hardcoded `.devdigest/specs/` convention — simpler, no UI needed. 2. Workspace-level setting stored in DB — user-configurable, requires a Settings UI field. 3. Per-agent setting — maximum flexibility, more DB surface."
@@ -302,6 +323,7 @@ Supersedes: <path to superseded spec, or "none">
 - **Frontend features require design.** Ask in Step 1; proceed without only if user explicitly opts out.
 - **INSIGHT.md scope.** Read only the INSIGHT.md files for modules this feature will touch. Never fetch all INSIGHT files blindly — most will be noise.
 - **Self-check is mandatory.** Step 7 must pass before writing the file. If a check fails and you cannot fix it alone, call `AskUserQuestion`.
+- **Stop after writing the spec.** After writing the file and printing the output line, the agent MUST stop. Do not suggest running `implementation-planner`, do not approve the spec, do not propose next steps. The spec is a deliverable — the user decides what happens next.
 
 ---
 

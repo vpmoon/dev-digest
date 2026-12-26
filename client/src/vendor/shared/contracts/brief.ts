@@ -134,3 +134,57 @@ export const PrBrief = z.object({
   history: PrHistory,
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+// ---- PR Brief LLM Output + Record (AI-generated brief) ----
+
+/** Lenient raw risk — `file_refs` is optional so LLM omissions don't cause total failure. */
+export const RawRisk = z.object({
+  kind: z.string(),
+  title: z.string(),
+  explanation: z.string(),
+  severity: RiskSeverity,
+  file_refs: z.array(z.string()).optional(),
+});
+export type RawRisk = z.infer<typeof RawRisk>;
+
+/** Lenient raw review-focus item — `file` and `line` are optional for the same reason. */
+export const RawReviewFocusItem = z.object({
+  file: z.string().optional(),
+  line: z.number().int().optional(),
+  reason: z.string(),
+});
+export type RawReviewFocusItem = z.infer<typeof RawReviewFocusItem>;
+
+/** Lenient schema — used for parsing the raw LLM response. */
+export const PrBriefLlmOutput = z.object({
+  summary: z.string(),
+  risk_areas: z.array(RawRisk),
+  review_focus: z.array(RawReviewFocusItem),
+});
+export type PrBriefLlmOutput = z.infer<typeof PrBriefLlmOutput>;
+
+/** Strict Risk — requires at least one file ref. */
+export const StrictRisk = Risk.extend({
+  file_refs: z.array(z.string()).min(1),
+});
+export type StrictRisk = z.infer<typeof StrictRisk>;
+
+/** Strict ReviewFocusItem — requires file and line. */
+export const ReviewFocusItem = z.object({
+  file: z.string().min(1),
+  line: z.number().int(),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+/** Strict persisted record — returned by both GET and POST. */
+export const PrBriefRecord = z.object({
+  pr_id: z.string(),
+  summary: z.string(),
+  risk_areas: z.array(StrictRisk),
+  review_focus: z.array(ReviewFocusItem),
+  model: z.string(),
+  created_at: z.string(),
+  missing: z.array(z.string()).optional(),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;

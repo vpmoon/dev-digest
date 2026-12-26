@@ -2,11 +2,18 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import blastMessages from "../../../../../../../../messages/en/blast.json";
+import type { PrBriefRecord } from "@devdigest/shared";
 
 // ---- Module mocks ----
+const mockUsePrBrief = vi.fn<() => { data: PrBriefRecord | null; isLoading: boolean }>(
+  () => ({ data: null, isLoading: false }),
+);
+
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
   usePrIntent: () => ({ data: undefined, isLoading: false }),
   useRecomputeIntent: () => ({ mutate: vi.fn(), isPending: false }),
+  usePrBrief: (_prId: unknown) => mockUsePrBrief(),
+  useGenerateBrief: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
 }));
 
 vi.mock("../../../../../../../components/blast-radius/BlastRadiusBlock", () => ({
@@ -22,12 +29,28 @@ vi.mock("../IntentCard", () => ({
 
 import { OverviewTab } from "./OverviewTab";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const BRIEF_WITH_FOCUS: PrBriefRecord = {
+  pr_id: "pr-1",
+  summary: "Some summary",
+  risk_areas: [],
+  review_focus: [
+    { file: "src/config.ts", line: 11, reason: "Live Stripe key" },
+    { file: "src/routes/auth.ts", line: 42, reason: "Missing rate limiting" },
+  ],
+  model: "google/gemini-2.5-flash",
+  created_at: "2026-12-22T00:00:00.000Z",
+};
 
 function renderTab(overrides: Partial<Parameters<typeof OverviewTab>[0]> = {}) {
   const props = {
     prBody: null,
     prId: "pr-1",
+    repoId: "repo-1",
     repoFullName: "acme/repo",
     headSha: "abc123",
     ...overrides,
@@ -59,5 +82,27 @@ describe("OverviewTab", () => {
   it("renders PR body section when prBody is provided", () => {
     renderTab({ prBody: "This is the description." });
     expect(screen.getByText("This is the description.")).toBeInTheDocument();
+  });
+
+  it("renders ReviewFocusBlock when brief has focus items", () => {
+    mockUsePrBrief.mockReturnValue({ data: BRIEF_WITH_FOCUS, isLoading: false });
+    renderTab();
+    expect(screen.getByRole("region", { name: /review focus/i })).toBeInTheDocument();
+    expect(screen.getByText(/src\/config\.ts:11/)).toBeInTheDocument();
+  });
+
+  it("does not render ReviewFocusBlock when brief has no focus items", () => {
+    mockUsePrBrief.mockReturnValue({
+      data: { ...BRIEF_WITH_FOCUS, review_focus: [] },
+      isLoading: false,
+    });
+    renderTab();
+    expect(screen.queryByRole("region", { name: /review focus/i })).not.toBeInTheDocument();
+  });
+
+  it("does not render ReviewFocusBlock when brief is null", () => {
+    mockUsePrBrief.mockReturnValue({ data: null, isLoading: false });
+    renderTab();
+    expect(screen.queryByRole("region", { name: /review focus/i })).not.toBeInTheDocument();
   });
 });

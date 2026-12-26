@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
-import type { Intent } from '@devdigest/shared';
+import type { Intent, PrBriefRecord } from '@devdigest/shared';
 import type { PullRow } from '../../../db/rows.js';
 
 // ---- PR lookup (workspace-scoped) -----------------------------------------
@@ -141,4 +141,41 @@ export async function getIntent(db: Db, prId: string): Promise<Intent | undefine
   if (row.sparse !== null) intent.sparse = row.sparse;
 
   return intent;
+}
+
+// ---- pr_brief ---------------------------------------------------------------
+
+/**
+ * Upsert a generated brief for a PR. The `json` column is typed as `PrBriefRecord`
+ * and replaces any previous record (one row per PR, keyed by prId PK).
+ */
+export async function upsertBrief(
+  db: Db,
+  prId: string,
+  record: PrBriefRecord,
+): Promise<void> {
+  await db
+    .insert(t.prBrief)
+    .values({ prId, json: record })
+    .onConflictDoUpdate({
+      target: t.prBrief.prId,
+      set: { json: record },
+    });
+}
+
+/**
+ * Get the persisted brief for a PR. Returns `undefined` if none exists.
+ * The `json` column is cast to `PrBriefRecord` by the `$type<>()` on the schema;
+ * callers receive the typed DTO directly.
+ */
+export async function getBrief(
+  db: Db,
+  prId: string,
+): Promise<PrBriefRecord | undefined> {
+  const [row] = await db
+    .select()
+    .from(t.prBrief)
+    .where(eq(t.prBrief.prId, prId));
+  if (!row) return undefined;
+  return row.json as PrBriefRecord;
 }

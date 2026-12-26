@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { SectionLabel, Button } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi } from "@/components/diff-viewer";
 import { FileCard } from "@/components/diff-viewer/FileCard";
@@ -76,10 +77,23 @@ function buildFindingsByLine(
 
 export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const t = useTranslations("prReview");
+  const searchParams = useSearchParams();
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   const { data: smartDiff } = usePrSmartDiff(prId);
   const { data: reviews } = usePrReviews(prId);
+
+  // Scroll to file row when ?file=<path> search param is present (REQ-9, S10).
+  // Depends on smartDiff so it re-fires once grouped file rows appear in the DOM.
+  const fileParam = searchParams.get("file");
+  React.useEffect(() => {
+    if (!fileParam) return;
+    const id = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(fileParam)}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fileParam, smartDiff]);
 
   // Comments start hidden so the diff is clean by default — toggle to reveal.
   const [showComments, setShowComments] = React.useState(false);
@@ -246,18 +260,19 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
                     const fileDotColor = fileFindings.length > 0 ? highestSeverityColor(fileFindings) : "var(--accent)";
 
                     return (
-                      <FileCard
-                        key={smartFile.path}
-                        file={rawFile}
-                        commenting={commenting}
-                        findingDot={smartFile.finding_lines.length > 0}
-                        findingCount={smartFile.finding_lines.length}
-                        findingColor={fileDotColor}
-                        findingsByLine={findingsByLine}
-                        forceCollapsed={role === "docs" || role === "boilerplate"}
-                        collapseKey={collapseKeys[role]}
-                        prId={prId ?? undefined}
-                      />
+                      <div key={smartFile.path} data-file-path={smartFile.path}>
+                        <FileCard
+                          file={rawFile}
+                          commenting={commenting}
+                          findingDot={smartFile.finding_lines.length > 0}
+                          findingCount={smartFile.finding_lines.length}
+                          findingColor={fileDotColor}
+                          findingsByLine={findingsByLine}
+                          forceCollapsed={role === "docs" || role === "boilerplate"}
+                          collapseKey={collapseKeys[role]}
+                          prId={prId ?? undefined}
+                        />
+                      </div>
                     );
                   })}
                 </div>
